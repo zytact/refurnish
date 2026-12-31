@@ -20,20 +20,14 @@ function ActivitySpinner() {
 export function ComposerActivityPill({
   createdAt,
   environmentId,
-  onOpen,
 }: {
   createdAt: string | null;
   environmentId: EnvironmentId;
-  onOpen: () => void;
 }) {
   const m = useMessages();
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-full mb-2 flex justify-center">
-      <button
-        type="button"
-        className="pointer-events-auto inline-flex min-h-8 items-center gap-2 rounded-full border border-border/70 bg-background px-4 text-xs font-medium text-foreground/80 shadow-sm hover:bg-accent"
-        onClick={onOpen}
-      >
+      <div className="pointer-events-auto inline-flex min-h-8 items-center gap-2 rounded-full border border-border/70 bg-background px-4 text-xs font-medium text-foreground/80 shadow-sm">
         <ActivitySpinner />
         <T>Working</T>
         {createdAt && (
@@ -42,7 +36,7 @@ export function ComposerActivityPill({
             ref={tickTextContent(() => formatWorkingTimerNow(createdAt, environmentId, m), true)}
           />
         )}
-      </button>
+      </div>
     </div>
   );
 }

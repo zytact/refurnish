@@ -328,31 +328,21 @@ function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   next.scrollIntoView({ block: "nearest" });
 }
 
-function EffortLevels(props: { traits: TraitsSelectionInput; optionsOnly?: boolean }) {
+function EffortLevels(props: { traits: TraitsSelectionInput }) {
   const traits = useTraitsSelection(props.traits);
-  const { effort: reasoning, others } = columnControls(
-    traits.selectDescriptors,
-    traits.booleanDescriptors,
-  );
-  const effort = props.optionsOnly ? null : reasoning;
+  const { effort, others } = columnControls(traits.selectDescriptors, traits.booleanDescriptors);
   if (traits.modelIsUnavailable) {
     return (
       <>
-        {traits.descriptors
-          .filter(
-            (descriptor) =>
-              !props.optionsOnly ||
-              others.some((control) => control.descriptor.id === descriptor.id),
-          )
-          .map((descriptor) => {
-            const value = traits.currentLabel(descriptor);
-            return value ? (
-              <div key={descriptor.id}>
-                <div className={COLUMN_LABEL}>{descriptor.label}</div>
-                <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
-              </div>
-            ) : null;
-          })}
+        {traits.descriptors.map((descriptor) => {
+          const value = traits.currentLabel(descriptor);
+          return value ? (
+            <div key={descriptor.id}>
+              <div className={COLUMN_LABEL}>{descriptor.label}</div>
+              <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">{value}</div>
+            </div>
+          ) : null;
+        })}
       </>
     );
   }
@@ -612,10 +602,7 @@ function NoEffortRow() {
 }
 
 /** The model picker's effort column: the selected model's levels and its other options. */
-export function ComposerEffortColumn(props: {
-  traits: TraitsSelectionInput | null;
-  optionsOnly?: boolean;
-}) {
+export function ComposerEffortColumn(props: { traits: TraitsSelectionInput | null }) {
   const gt = useGT();
   const messages = useMessages();
   const picker = use(DockedPickerContext);
@@ -632,12 +619,10 @@ export function ComposerEffortColumn(props: {
       <div className="shrink-0 px-3 pt-2.5">
         <div className="flex h-8.25 -translate-y-px items-center gap-2 border-b border-border/70 pb-1.5 text-sm">
           <span className="text-muted-foreground">
-            {props.optionsOnly
-              ? gt({ context: "heading for model options" })`Options`
-              : (controls?.effort?.descriptor.label ??
-                (controls?.others.length
-                  ? gt({ context: "heading for model options" })`Options`
-                  : gt({ context: "heading for reasoning effort levels" })`Effort`))}
+            {controls?.effort?.descriptor.label ??
+              (controls?.others.length
+                ? gt({ context: "heading for model options" })`Options`
+                : gt({ context: "heading for reasoning effort levels" })`Effort`)}
           </span>
           {visibility?.modelIsUnavailable ? null : (
             <span className="ms-auto min-w-0 truncate text-muted-foreground">
@@ -652,11 +637,7 @@ export function ComposerEffortColumn(props: {
         // Capture, so Up and Down on an option row move rows instead of opening its menu.
         onKeyDownCapture={moveBetweenRows}
       >
-        {props.traits ? (
-          <EffortLevels traits={props.traits} optionsOnly={props.optionsOnly === true} />
-        ) : (
-          <NoEffortRow />
-        )}
+        {props.traits ? <EffortLevels traits={props.traits} /> : <NoEffortRow />}
       </div>
     </>
   );

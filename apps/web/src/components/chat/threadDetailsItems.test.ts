@@ -61,16 +61,16 @@ describe("thread details items", () => {
     ).toEqual([
       "relationships",
       "tasks",
-      "usage",
-      "context",
-      "machineLoad",
       "environment",
-      "workspace",
       "openIn",
-      "scripts",
+      "workspace",
       "branch",
       "git",
       "repositories",
+      "scripts",
+      "usage",
+      "context",
+      "machineLoad",
       "servers",
       "automations",
     ]);
@@ -84,11 +84,11 @@ describe("thread details items", () => {
       moveThreadDetailsBlock(
         resolveThreadDetailsOrder({ threadDetailsOrder: moved }),
         "usage",
-        "tasks",
+        "scripts",
       ),
     ).toEqual([]);
-    expect(moveThreadDetailsBlock(order, "environment", "workspace").slice(0, 2)).toEqual([
-      "workspace",
+    expect(moveThreadDetailsBlock(order, "environment", "openIn").slice(0, 2)).toEqual([
+      "openIn",
       "environment",
     ]);
   });

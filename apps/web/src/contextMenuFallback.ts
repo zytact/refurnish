@@ -538,7 +538,7 @@ export function showContextMenuFallback<T extends string>(
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
         button.className = cn(
-          "flex min-h-(--control-height) w-full cursor-pointer select-none items-center gap-2 rounded-(--control-radius) px-2 py-1 text-left text-body text-foreground outline-none aria-expanded:bg-fill-hover data-highlighted:bg-fill-hover",
+          "flex min-h-(--control-height) w-full cursor-pointer select-none items-center gap-2 rounded-(--control-radius) px-2 py-1 text-left text-body text-foreground outline-none aria-expanded:bg-fill-hover data-highlighted:bg-fill-hover forced-colors:data-highlighted:outline-2 forced-colors:data-highlighted:outline-solid forced-colors:data-highlighted:-outline-offset-2 forced-colors:focus:outline-2 forced-colors:focus:outline-solid forced-colors:focus:-outline-offset-2",
           isLeafDestructive && "text-destructive-foreground",
           isDisabled && "pointer-events-none cursor-not-allowed opacity-64",
         );

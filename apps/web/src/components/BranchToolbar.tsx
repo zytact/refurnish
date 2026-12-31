@@ -144,7 +144,6 @@ export interface BranchToolbarHandle {
 interface BranchToolbarProps {
   layout?: "composer" | "panel";
   panelSection?: "all" | "machine" | "workspace" | "branch";
-  panelEnvironmentActions?: ReactNode;
   /** Marks the machine row's icon with local checkout or worktree, for when no workspace row shows. */
   badgeWorkspaceMode?: boolean;
   /** The machine row is hidden, so the workspace row shows even for a folder with no worktrees. */
@@ -217,7 +216,6 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string,
 
 interface RunContextSelectorProps {
   mode?: "toolbar" | "machine" | "workspace";
-  panelEnvironmentActions?: ReactNode;
   badgeWorkspaceMode?: boolean;
   workspaceRoot?: string;
   forceNewWorktree: boolean;
@@ -244,7 +242,6 @@ interface RunContextSelectorProps {
 
 const RunContextSelector = memo(function RunContextSelector({
   mode = "toolbar",
-  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   workspaceRoot,
   forceNewWorktree: requestedForceNewWorktree,
@@ -310,12 +307,9 @@ const RunContextSelector = memo(function RunContextSelector({
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
       : (activeWorktreePath ?? workspaceRoot);
-  // A bound thread still has a path and editor actions, even when it cannot switch machines.
   const showPath = mode === "machine" && !!workspacePath;
   const isLocked =
-    mode === "machine"
-      ? !showMachineMenu && !showPath && !panelEnvironmentActions
-      : envLocked || envModeLocked || !showWorkspaceMenu;
+    mode === "machine" ? !showMachineMenu : envLocked || envModeLocked || !showWorkspaceMenu;
   const handleContextMenu = (event: ReactMouseEvent) => {
     if (isPanel && workspacePath) {
       showWorkspaceContextMenu(event, workspacePath, m);
@@ -405,13 +399,7 @@ const RunContextSelector = memo(function RunContextSelector({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger
-        render={
-          isPanel ? (
-            <ThreadDetailsControl part={panelEnvironmentActions ? "row" : "select"} />
-          ) : (
-            <ComposerControl size="xs" />
-          )
-        }
+        render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
         className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
         onContextMenu={handleContextMenu}
         onMouseDownCapture={
@@ -446,7 +434,6 @@ const RunContextSelector = memo(function RunContextSelector({
                 : undefined
         }
         onKeyDown={(event) =>
-          showMachineMenu &&
           handleHighlightedPinKeyDown(
             event,
             keybindings,
@@ -609,12 +596,6 @@ const RunContextSelector = memo(function RunContextSelector({
               ) : null}
             </MenuRadioGroup>
           </MenuGroup>
-        ) : null}
-        {panelEnvironmentActions ? (
-          <>
-            {showPath || showMachineMenu ? <MenuSeparator /> : null}
-            {panelEnvironmentActions}
-          </>
         ) : null}
       </MenuPopup>
     </Menu>
@@ -785,7 +766,6 @@ function useLabelsOverflow(): readonly [
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
-  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   machineRowHidden = false,
   forceNewWorktree = false,
@@ -940,7 +920,6 @@ export const BranchToolbar = memo(function BranchToolbar({
               <RunContextSelector
                 {...runContextProps}
                 mode="machine"
-                panelEnvironmentActions={panelEnvironmentActions}
                 badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
               />
             </div>

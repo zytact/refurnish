@@ -4525,7 +4525,6 @@ export default function ChatView(props: ChatViewProps) {
                         <ComposerActivityPill
                           createdAt={activeWorkStartedAt}
                           environmentId={environmentId}
-                          onOpen={() => scrollToEnd(true)}
                         />
                       )}
                     <ChildThreadApprovals

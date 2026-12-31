@@ -30,7 +30,6 @@ import { ThreadDetailsTasks } from "./ThreadDetailsTasks";
 import type { TaskListPlan } from "../../session-logic";
 import { ThreadDetailsItemsMenuItems } from "./ThreadDetailsItemsMenu";
 import {
-  isDefaultThreadDetailsOrder,
   resolveThreadDetailsOrder,
   resolveThreadDetailsVisibility,
   THREAD_DETAILS_ITEMS,
@@ -114,25 +113,7 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
-  const savedOrder = useClientSettings(resolveThreadDetailsOrder);
-  const order: ReadonlyArray<ThreadDetailsBlockId> = isDefaultThreadDetailsOrder(savedOrder)
-    ? [
-        "environment",
-        "openIn",
-        "workspace",
-        "branch",
-        "git",
-        "repositories",
-        "scripts",
-        "usage",
-        "context",
-        "machineLoad",
-        "servers",
-        "automations",
-        "relationships",
-        "tasks",
-      ]
-    : savedOrder;
+  const order = useClientSettings(resolveThreadDetailsOrder);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
     props.environmentId,

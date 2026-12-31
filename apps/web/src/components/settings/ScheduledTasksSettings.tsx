@@ -682,7 +682,7 @@ function ScheduledTaskEnvironmentList({
         {populated.map(({ environment, tasks, timeZone }) => {
           const { primary, secondary } = settingsScopeEnvironmentLabels(environment, environments);
           return (
-            <div key={environment.environmentId} className="divide-y divide-border/50">
+            <div key={environment.environmentId} className="divide-y divide-(--calm-page-line)">
               <EnvironmentRow
                 kind={resolveEnvironmentMachineKind(environment.serverConfig)}
                 label={primary}
@@ -939,7 +939,7 @@ function ScheduledTaskRowsSkeleton() {
     <div
       role="status"
       aria-label={gt`Loading scheduled tasks…`}
-      className="divide-y divide-border/50"
+      className="divide-y divide-(--calm-page-line)"
     >
       {SKELETON_ROWS.map((row) => (
         <div
@@ -1002,8 +1002,10 @@ function ScheduledTaskRow({
     if (action === "delete") {
       const message = `${gt`Delete "${{ title: task.title }}"?`}\n${gt`This cannot be undone.`}`;
       const confirmed =
-        (await requestConfirmDialog(message, { variant: "destructive" })) ??
-        window.confirm(message);
+        (await requestConfirmDialog(message, {
+          variant: "destructive",
+          confirmLabel: gt({ context: "verb, delete the scheduled task" })`Delete`,
+        })) ?? window.confirm(message);
       if (!confirmed) return;
     }
     setBusy(true);

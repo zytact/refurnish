@@ -1829,7 +1829,12 @@ export function PullRequestDetailPanel({
         />
       ) : null}
       <PullRequestPrimaryAction
-        mergeBlockedReason={mergeBlockedReason}
+        mergeBlockedReason={
+          mergeBlockedReason ??
+          (primaryAction === "merge" && detail.unresolvedThreadsBlockMerge
+            ? gt`Resolve all threads before merging`
+            : null)
+        }
         pullRequestKey={pullRequestKey}
         primaryAction={primaryAction}
         autoMergeArmed={autoMergeArmed}

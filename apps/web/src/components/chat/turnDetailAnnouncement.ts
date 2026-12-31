@@ -89,7 +89,7 @@ function completedBeforeSuperseded(entry: MessageEntry) {
   );
 }
 
-export function stepLabel(
+function stepLabel(
   work: WorkLogEntry,
   workspaceRoot: string | undefined,
   windowsHost: boolean,
