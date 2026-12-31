@@ -21,7 +21,7 @@ import {
   cloneUrlProtocol,
   withoutRemoteUrlCredentials,
 } from "@t3tools/shared/cloneUrl";
-import { ArrowRightIcon } from "~/classicIcons";
+import { ArrowRightIcon } from "lucide-react";
 import { useId, useState } from "react";
 import { useMessages, T, useGT, Var, plural, part } from "gt-react";
 import { create } from "zustand";

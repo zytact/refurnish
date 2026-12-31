@@ -977,7 +977,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
             >
               <SelectTrigger
                 size="sm"
-                className="w-full sm:w-56"
+                className="w-full sm:w-45"
                 aria-label={gt`WSL backend`}
                 disabled={isUpdatingWslBackend}
               >
@@ -1596,7 +1596,7 @@ This forgets its pairing, credentials, and cached threads here. Switch it off in
                     <T>Enter a port from 1 to 65535.</T>
                   </p>
                 ) : null}
-                <div className="rounded-md border border-border/70 bg-muted/20 px-3 py-2">
+                <div className="rounded-md border border-(--calm-page-line) bg-muted/20 px-3 py-2">
                   <p className="text-xs font-medium text-muted-foreground">
                     <T>HTTPS endpoint</T>
                   </p>

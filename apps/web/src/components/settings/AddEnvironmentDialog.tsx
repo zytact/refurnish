@@ -1,6 +1,6 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
-import { PlusIcon } from "~/classicIcons";
+import { PlusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";

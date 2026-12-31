@@ -13,7 +13,7 @@ import {
 import { PasswordResponses, TextLayer, type PDFDocumentProxy } from "pdfjs-dist";
 import { useMessages, msg, useGT, plural, part } from "gt-react";
 
-import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, XIcon } from "~/classicIcons";
+import { ChevronDownIcon, ChevronUpIcon, MinusIcon, PlusIcon, XIcon } from "lucide-react";
 import { Button } from "~/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import { findBarStepFromKey } from "~/keybindings";

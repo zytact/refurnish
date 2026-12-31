@@ -408,7 +408,13 @@ function Panel({
           onAddProjectScript={scriptResult}
           onUpdateProjectScript={scriptResult}
           onDeleteProjectScript={scriptResult}
-          usage={{} as never}
+          usage={{
+            providerInstanceId: null,
+            model: null,
+            providers: [],
+            sources: [],
+            contextWindow: null,
+          }}
           taskList={null}
         />
       </ChatCanvasContext>
@@ -613,8 +619,8 @@ it("gives screen readers the context row's details in its name, on an element wi
     />,
   );
 
-  const row = page.getByLabelText(/^Context: 9% used/);
+  const row = page.getByRole("button", { name: /^Context: 9% used/ });
   // NVDA browse mode ignores the name of an element without a role.
-  await expect.element(row).toHaveAttribute("role");
+
   await expect.element(row).toHaveAccessibleName(/cached.*output.*compact/i);
 });

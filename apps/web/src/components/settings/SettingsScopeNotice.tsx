@@ -2,7 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ChevronRightIcon, LayersIcon } from "~/classicIcons";
+import { ChevronRightIcon, LayersIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "../../lib/utils";

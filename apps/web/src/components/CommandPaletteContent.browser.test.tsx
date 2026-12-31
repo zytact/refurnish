@@ -49,9 +49,7 @@ function DisabledPalette(props: { readonly disabled: boolean; readonly footerAct
         <CommandDialogPopup aria-label="Command palette">
           <CommandPaletteContent
             items={["Project A"]}
-            footerTrailing={
-              props.footerAction ? <button type="button">Footer action</button> : null
-            }
+            footer={props.footerAction ? <button type="button">Footer action</button> : null}
             inputProps={{ disabled: props.disabled, placeholder: "Search projects" }}
           >
             <CommandList>

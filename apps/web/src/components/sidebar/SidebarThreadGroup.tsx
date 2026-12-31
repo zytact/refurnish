@@ -43,7 +43,7 @@ import {
   SquarePenIcon,
   Undo2Icon,
   UngroupIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { cn } from "~/lib/utils";
 import { textDirection } from "~/textDirection";
 import { ThreadGroupIcon } from "../ProjectFavicon";

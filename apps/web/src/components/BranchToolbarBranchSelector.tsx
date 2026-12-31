@@ -21,7 +21,8 @@ import {
 import type { VcsRef } from "@t3tools/contracts/git";
 import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part, select } from "gt-react";
-import { GitBranchIcon } from "lucide-react";
+import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
+import { FolderGit2Icon, GitBranchIcon } from "lucide-react";
 import {
   useEffect,
   useEffectEvent,
@@ -32,6 +33,7 @@ import {
   useTransition,
   type MouseEvent as ReactMouseEvent,
   type Ref,
+  type ReactNode,
 } from "react";
 
 import {
@@ -100,6 +102,8 @@ interface BranchToolbarBranchSelectorProps {
   ref?: Ref<BranchToolbarBranchSelectorHandle>;
   className?: string;
   displayMode?: "toolbar" | "panel";
+  workspaceDetails?: ReactNode;
+  panelActions?: ReactNode;
   environmentId: EnvironmentId;
   threadId: ThreadId;
   draftId?: DraftId;
@@ -130,6 +134,8 @@ export function BranchToolbarBranchSelector({
   ref,
   className,
   displayMode = "toolbar",
+  workspaceDetails,
+  panelActions,
   environmentId,
   threadId,
   draftId,
@@ -807,6 +813,10 @@ export function BranchToolbarBranchSelector({
       activeWorktreePath,
       effectiveEnvMode,
       resolvedActiveBranch,
+      branchPending:
+        currentGitBranch === undefined &&
+        ((branchStatusQuery.isPending && branchStatusQuery.data === null) ||
+          isInitialBranchesLoadPending),
       resolvedActiveBranchIsRemote,
       startFromOrigin,
     },
@@ -937,6 +947,35 @@ export function BranchToolbarBranchSelector({
     );
   }
 
+  const badges = (
+    <>
+      {displayMode !== "panel" ? (
+        <ThreadPullRequestBadgeControl
+          render={<ComposerControl size="xs" />}
+          badge={prBadge}
+          environmentId={environmentId}
+          projectId={serverThread?.projectId ?? null}
+          pullRequests={serverThread?.pullRequests ?? []}
+          number={prNumber}
+          url={prUrl}
+          status={prStatus}
+          onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+          onOpenPullRequest={(event, targetUrl = prUrl) => {
+            if (targetUrl) openPrLink(event, targetUrl);
+          }}
+        />
+      ) : null}
+      {displayMode !== "panel" && linkedIssues.length > 0 ? (
+        <ThreadLinkedIssueBadgeControl
+          render={<ComposerControl size="xs" className="min-w-0 max-w-28 shrink" />}
+          environmentId={environmentId}
+          threadRef={threadRef}
+          issues={linkedIssues}
+          onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
+        />
+      ) : null}
+    </>
+  );
   return (
     <BranchPicker
       items={branchPickerItems}
@@ -973,7 +1012,14 @@ export function BranchToolbarBranchSelector({
       popupProps={{
         align: displayMode === "panel" ? "start" : "end",
         side: displayMode === "panel" ? "bottom" : "top",
-        className: cn("flex flex-col", displayMode === "panel" ? "w-(--anchor-width)" : "w-80"),
+        className: cn(
+          "flex flex-col",
+          displayMode === "panel"
+            ? panelActions
+              ? "w-[min(17rem,var(--available-width))]"
+              : "w-(--anchor-width)"
+            : "w-80",
+        ),
         ...(displayMode === "toolbar" ? composerFloatingLayerProps : {}),
       }}
     >
@@ -984,69 +1030,80 @@ export function BranchToolbarBranchSelector({
           className,
         )}
       >
-        {displayMode !== "panel" ? (
-          <ThreadPullRequestBadgeControl
-            render={<ComposerControl size="xs" />}
-            badge={prBadge}
-            environmentId={environmentId}
-            projectId={serverThread?.projectId ?? null}
-            pullRequests={serverThread?.pullRequests ?? []}
-            number={prNumber}
-            url={prUrl}
-            status={prStatus}
-            onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
-            onOpenPullRequest={(event, targetUrl = prUrl) => {
-              if (targetUrl) openPrLink(event, targetUrl);
-            }}
-          />
-        ) : null}
-        {displayMode !== "panel" && linkedIssues.length > 0 ? (
-          <ThreadLinkedIssueBadgeControl
-            render={<ComposerControl size="xs" className="min-w-0 max-w-28 shrink" />}
-            environmentId={environmentId}
-            threadRef={threadRef}
-            issues={linkedIssues}
-            onOpenList={() => useRightPanelStore.getState().open(threadRef, "pull-requests")}
-          />
-        ) : null}
-        <span
-          className="flex min-w-0"
-          onMouseDownCapture={(event) => {
-            if (event.button !== 0 || event.ctrlKey) {
-              event.stopPropagation();
-            }
-          }}
-          onContextMenu={(event) => handleBranchContextMenu(event, resolvedActiveBranch)}
+        {workspaceDetails ? (
+          <Popover>
+            <PopoverTrigger
+              render={<ComposerControl size="xs" />}
+              aria-label={gt`Workspace`}
+              data-composer-context-control
+            >
+              <FolderGit2Icon className="size-3" />
+            </PopoverTrigger>
+            <PopoverPopup
+              side="top"
+              align="start"
+              width="md"
+              padding="compact"
+              {...composerFloatingLayerProps}
+            >
+              <div className="flex flex-col">
+                {workspaceDetails}
+                <div className="flex items-center gap-1 empty:hidden">{badges}</div>
+              </div>
+            </PopoverPopup>
+          </Popover>
+        ) : (
+          badges
+        )}
+        <div
+          className={
+            panelActions ? "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center" : "contents"
+          }
+          data-branch-actions={panelActions ? true : undefined}
         >
-          <ComboboxTrigger
-            render={
-              displayMode === "panel" ? (
-                <ThreadDetailsControl part="select" />
-              ) : (
-                <ComposerControl size="xs" />
-              )
-            }
-            className="min-w-0 max-w-full active:scale-100"
-            disabled={isInitialBranchesLoadPending || isBranchActionPending}
-            // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
-            aria-label={gt`Branch: ${{ branch: triggerLabel }}`}
+          <span
+            className="flex min-w-0"
+            onMouseDownCapture={(event) => {
+              if (event.button !== 0 || event.ctrlKey) {
+                event.stopPropagation();
+              }
+            }}
+            onContextMenu={(event) => handleBranchContextMenu(event, resolvedActiveBranch)}
           >
-            <GitBranchIcon
-              className={cn(
-                "size-3 shrink-0",
-                displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
-              )}
-            />
-            <ComposerContextLabel displayMode={displayMode}>
-              <MiddleTruncate
-                value={triggerLabel}
-                variant="cap-aligned"
-                className="w-full"
-                aria-hidden
+            <ComboboxTrigger
+              render={
+                displayMode === "panel" ? (
+                  <ThreadDetailsControl part="select" />
+                ) : (
+                  <ComposerControl size="xs" />
+                )
+              }
+              className="min-w-0 max-w-full active:scale-100"
+              disabled={isInitialBranchesLoadPending || isBranchActionPending}
+              // NVDA browse mode re-reads a combobox when its attributes change, not when its text does.
+              aria-label={
+                triggerLabel === "" ? gt`Branch` : gt`Branch: ${{ branch: triggerLabel }}`
+              }
+            >
+              <GitBranchIcon
+                data-branch-glyph
+                className={cn(
+                  "size-3 shrink-0",
+                  displayMode === "panel" && THREAD_DETAILS_PANEL_ICON_CLASS,
+                )}
               />
-            </ComposerContextLabel>
-          </ComboboxTrigger>
-        </span>
+              <ComposerContextLabel displayMode={displayMode}>
+                <MiddleTruncate
+                  value={triggerLabel}
+                  variant="cap-aligned"
+                  className="w-full"
+                  aria-hidden
+                />
+              </ComposerContextLabel>
+            </ComboboxTrigger>
+          </span>
+          {panelActions}
+        </div>
         {displayMode === "panel" ? (
           <ThreadDetailsThreadPrRows
             threadRef={threadRef}

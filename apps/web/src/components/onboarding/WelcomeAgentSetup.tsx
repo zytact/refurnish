@@ -16,7 +16,7 @@ import { vendorInstallerNote } from "@t3tools/client-runtime/provider-install";
 import { vendorCliInstallCommand } from "@t3tools/shared/vendorCliInstall";
 import type * as Atom from "effect/reactivity/Atom";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
-import { CheckIcon, CopyIcon } from "~/classicIcons";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { isWebUrl } from "@t3tools/shared/url";

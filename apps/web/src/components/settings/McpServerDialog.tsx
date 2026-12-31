@@ -21,7 +21,7 @@ import type { AgentMcpServer, McpServerConfig } from "@t3tools/contracts/agentTo
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon, XIcon } from "~/classicIcons";
+import { PlusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import { appAtomRegistry } from "../../rpc/atomRegistry";

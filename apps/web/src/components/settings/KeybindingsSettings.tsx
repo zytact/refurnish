@@ -12,7 +12,7 @@ import {
   SearchIcon,
   TriangleAlertIcon,
   XIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { useLocation } from "@tanstack/react-router";
 import {
   type KeyboardEvent,

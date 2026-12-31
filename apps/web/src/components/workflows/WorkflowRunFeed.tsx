@@ -1945,7 +1945,7 @@ function WorkflowPauseCard({
           </>
         }
         action={
-          <Button size="compact" disabled={disabled} onClick={onResume}>
+          <Button size="compact" variant="outline" disabled={disabled} onClick={onResume}>
             <T>Resume</T>
           </Button>
         }
@@ -1980,7 +1980,7 @@ function DecisionLink({
       <span className="text-xs text-muted-foreground">
         <RelativeLabel value={question.askedAt} />
       </span>
-      <Button size="xs" onClick={() => onDecide(question)}>
+      <Button size="xs" variant="outline" onClick={() => onDecide(question)}>
         <T>Go to decision</T>
       </Button>
     </div>

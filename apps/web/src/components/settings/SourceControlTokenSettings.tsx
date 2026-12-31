@@ -5,7 +5,7 @@ import {
   type SettingsSecretValue,
 } from "@t3tools/contracts/settingsSecretValue";
 import { T, useGT, Var } from "gt-react";
-import { ExternalLinkIcon } from "~/classicIcons";
+import { ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";

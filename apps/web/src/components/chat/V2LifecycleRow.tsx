@@ -670,7 +670,7 @@ function SubagentTimelineLink(props: {
     label: (
       <span className="flex min-w-0 items-baseline gap-2">
         <span
-          className="min-w-0 truncate font-medium text-foreground"
+          className="min-w-0 truncate font-medium text-foreground/85"
           dir={textDirection(props.title)}
         >
           {props.title}

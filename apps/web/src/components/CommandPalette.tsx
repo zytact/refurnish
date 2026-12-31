@@ -66,7 +66,9 @@ import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 import {
+  AlarmClockIcon,
   AppWindowIcon,
+  ArchiveIcon,
   ArrowLeftIcon,
   BotIcon,
   BugIcon,
@@ -99,6 +101,10 @@ import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload"
 import { dispatchPreviewAction } from "./preview/previewActionBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
+  readSidebarHistoryShelves,
+  subscribeSidebarHistoryShelves,
+} from "./sidebar/sidebarHistoryShelves";
+import {
   useDeferredValue,
   useEffect,
   useId,
@@ -106,6 +112,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type RefObject,
 } from "react";
@@ -303,6 +310,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { matchesKeybindingShortcut } from "@t3tools/shared/keybindings";
 import { COPY_SHORTCUT, resolveShortcutCommand, threadJumpIndexFromCommand } from "../keybindings";
 import { CommandDialogPopup, CommandFooterAction } from "./ui/command";
+import { Spinner } from "./ui/spinner";
 import { Button } from "./ui/button";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { suggestAppAccessForRemote } from "./sourceControlAppAccessToast";
@@ -486,7 +494,6 @@ function OpenCommandPaletteDialog(props: {
   const deferredQuery = enteredSearch === searchState ? query : lazyQuery;
   const isActionsOnly = deferredQuery.startsWith(">");
   const [highlight] = useState(createPaletteHighlight);
-  const [hasSelectedText, setHasSelectedText] = useState(false);
   const setHighlightedItemValue = (value: string | null) => highlight.setState({ value });
   const [interactedSearchQuery, setInteractedSearchQuery] = useState<string | null>(null);
   const resultListRef = useRef<LegendListRef | null>(null);
@@ -1546,6 +1553,10 @@ function OpenCommandPaletteDialog(props: {
     if (defaultOption) startNewProject(defaultOption.environmentId, null);
   };
 
+  const historyShelves = useSyncExternalStore(
+    subscribeSidebarHistoryShelves,
+    readSidebarHistoryShelves,
+  );
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
 
   if (projects.length > 0) {
@@ -2076,6 +2087,28 @@ function OpenCommandPaletteDialog(props: {
     },
   });
 
+  // The sidebar's Snoozed and Settled sections, while they have threads.
+  const revealHistoryShelf = historyShelves.reveal;
+  if (revealHistoryShelf && historyShelves.snoozed > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-snoozed",
+      searchTerms: ["snoozed", "snooze", "later", "sidebar", "threads"],
+      title: gt`Show snoozed threads`,
+      icon: <AlarmClockIcon className={ITEM_ICON_CLASS} />,
+      run: async () => revealHistoryShelf("snoozed"),
+    });
+  }
+  if (revealHistoryShelf && historyShelves.settled > 0) {
+    actionItems.push({
+      kind: "action",
+      value: "action:sidebar-settled",
+      searchTerms: ["settled", "done", "history", "archive", "sidebar", "threads"],
+      title: gt`Show settled threads`,
+      icon: <ArchiveIcon className={ITEM_ICON_CLASS} />,
+      run: async () => revealHistoryShelf("settled"),
+    });
+  }
   actionItems.push({
     kind: "action",
     value: "action:wrapped",
@@ -3117,10 +3150,6 @@ function OpenCommandPaletteDialog(props: {
     highlight,
     ({ value }) => value?.startsWith("browse:") ?? false,
   );
-  const hasHighlightedThread = useStore(
-    highlight,
-    ({ value }) => findItemInView(value)?.threadRef !== undefined,
-  );
   const canWriteSourceControl = useEnvironmentScope(
     addProjectCloneFlow?.environmentId ?? null,
     AuthSourceControlWriteScope,
@@ -3162,10 +3191,6 @@ function OpenCommandPaletteDialog(props: {
   const hasHighlightedNewProjectItem = useStore(
     highlight,
     ({ value }) => newProjectFlow !== null && value !== null,
-  );
-  const isPublishToggleHighlighted = useStore(
-    highlight,
-    ({ value }) => newProjectFlow !== null && value === newProjectPublishToggleValue,
   );
   const createShortcutLabel = hasHighlightedNewProjectItem
     ? `${submitModifierLabel} Enter`
@@ -3640,20 +3665,7 @@ function OpenCommandPaletteDialog(props: {
       />
     ) : null;
 
-  const footerActionLabel =
-    newProjectFlow !== null
-      ? !hasHighlightedNewProjectItem
-        ? gt`Create`
-        : isPublishToggleHighlighted
-          ? gt`Toggle`
-          : gt`Select`
-      : addProjectCloneFlow?.step === "repository"
-        ? (remoteProjectButtonLabel ?? gt`Continue`)
-        : !canSubmitBrowsePath || hasHighlightedBrowseItem
-          ? gt`Select`
-          : undefined;
-
-  const footerTrailing = canOpenProjectFromFileManager ? (
+  const footer = canOpenProjectFromFileManager ? (
     <CommandFooterAction
       disabled={isPickingProjectFolder || workspaceFolderPending || isCloneStarting}
       onClick={() => {
@@ -3662,25 +3674,15 @@ function OpenCommandPaletteDialog(props: {
     >
       {gt`Open in ${{ app: fileManagerName }}`}
     </CommandFooterAction>
-  ) : isThreadSearchPending &&
-    !isLinkedThreadSearch &&
-    !isBrowsing &&
-    resultRows.rows.length > 0 ? (
-    // In the footer, so the list keeps its height while message results may
-    // still arrive below it.
-    <span className="text-muted-foreground text-xs">
-      <T>Searching messages…</T>
-    </span>
   ) : null;
+  const isSearchingMessages = isThreadSearchPending && !isLinkedThreadSearch && !isBrowsing;
 
   return (
     <CommandPaletteContent
       key={`${viewStack.length}-${browseGeneration}-${isBrowsing}-${newProjectFlow ? "new-project" : (addProjectCloneFlow?.step ?? "none")}`}
       aria-label={gt`Command palette`}
       autoHighlight={autoHighlightsFirstRow ? "always" : false}
-      footerActionLabel={footerActionLabel}
-      showCopyThreadHint={hasHighlightedThread && !hasSelectedText}
-      footerTrailing={footerTrailing}
+      footer={footer}
       inputAccessory={inputAccessory}
       inputProps={{
         className:
@@ -3713,11 +3715,14 @@ function OpenCommandPaletteDialog(props: {
             }
           : isBrowsing
             ? { startAddon: workspaceFolder === null ? <FolderPlusIcon /> : <FolderIcon /> }
-            : {}),
+            : isSearchingMessages
+              ? {
+                  startAddon: (
+                    <Spinner size="md" tone="muted" aria-label={gt`Searching messages…`} />
+                  ),
+                }
+              : {}),
         onKeyDown: handleKeyDown,
-        onSelect: ({ currentTarget }) => {
-          setHasSelectedText(currentTarget.selectionStart !== currentTarget.selectionEnd);
-        },
       }}
       mode="none"
       items={resultRows.itemValues}
@@ -3740,8 +3745,7 @@ function OpenCommandPaletteDialog(props: {
       }}
       onValueChange={(nextQuery, { event }) => handleQueryChange(nextQuery, event.target)}
       pendingSelectionRef={remountSelectionRef}
-      escapeLabel={isSubmenu ? gt`Back` : undefined}
-      showBackHint={isSubmenu}
+
       value={query}
     >
       {newProjectPathPreview !== null ? (

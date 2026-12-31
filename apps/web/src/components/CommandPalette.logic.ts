@@ -242,7 +242,6 @@ export interface CommandPaletteItem {
   readonly matchHint?: SearchMatchHint;
   readonly icon: ReactNode;
   readonly disabled?: boolean;
-  readonly titleLeadingContent?: ReactNode;
   readonly titleTrailingContent?: ReactNode;
   readonly shortcutCommand?: KeybindingCommand;
   /** For a command bound only inside a focused panel, the context its shortcut applies in. */
@@ -493,7 +492,6 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
     activeThread?: Pick<Thread, "environmentId" | "id">;
     projectByKey: ReadonlyMap<string, Pick<Project, "title"> & { readonly isScratch?: boolean }>;
     icon: ReactNode;
-    renderLeadingContent?: (thread: TThread) => ReactNode;
     renderTrailingContent?: (thread: TThread) => ReactNode;
     renderDescription?: (thread: TThread, meta: { projectTitle: string | undefined }) => ReactNode;
     runThread: (thread: TThread) => Promise<void>;
@@ -524,7 +522,6 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
       descriptionParts.push(resolve(msg("Current thread")));
     }
 
-    const leadingContent = input.renderLeadingContent?.(thread);
     const trailingContent = input.renderTrailingContent?.(thread);
     const description = input.renderDescription
       ? input.renderDescription(thread, { projectTitle })
@@ -551,7 +548,6 @@ export function buildThreadActionItems<TThread extends BuildThreadActionItemsThr
         ),
         icon: input.icon,
       },
-      leadingContent ? { titleLeadingContent: leadingContent } : {},
       trailingContent ? { titleTrailingContent: trailingContent } : {},
       // Last in its group: picking the thread already open does nothing.
       isCurrent ? { secondary: true } : {},

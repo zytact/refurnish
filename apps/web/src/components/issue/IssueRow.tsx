@@ -1,5 +1,6 @@
 import type { EnvironmentIssueEntry } from "@t3tools/client-runtime/issue-list";
 import { formatCount } from "@t3tools/shared/usageFormat";
+import { T } from "gt-react";
 import { MessageSquareIcon } from "lucide-react";
 import { memo } from "react";
 
@@ -14,8 +15,8 @@ import {
   PullRequestRowLines,
 } from "../pullRequest/PullRequestListRow";
 import {
-  PullRequestLabelChip,
   PullRequestActorAvatar,
+  PullRequestLabelChip,
 } from "../pullRequest/pullRequestPresentation";
 import { IssueStateGlyph, issueTrackerPresentation } from "./issuePresentation";
 
@@ -24,9 +25,24 @@ export type IssueRowTarget = Pick<
   "environmentId" | "projectId" | "tracker" | "host" | "scope" | "key" | "url"
 >;
 
-/** The page row in the pull-request list's shape: state glyph, then key and title over meta. */
+/** Whether an open issue is assigned to the signed-in account the tracker named. */
+export function issueAssignedToViewer(
+  entry: Pick<EnvironmentIssueEntry, "state" | "assignees">,
+  viewer: string | null | undefined,
+): boolean {
+  const login = viewer?.trim().toLowerCase();
+  if (!login || entry.state.category !== "open") return false;
+  return entry.assignees.some((assignee) => assignee.login.toLowerCase() === login);
+}
+
+/**
+ * The page row in the pull-request list's shape: state mark, then title and key over who, where
+ * and labels. The right side says when it is assigned to you, or its state when that is more than
+ * plainly open.
+ */
 function IssueRowImpl({
   entry,
+  assignedToYou = false,
   selected,
   showScope,
   showTracker,
@@ -35,6 +51,8 @@ function IssueRowImpl({
   onIntent,
 }: {
   entry: EnvironmentIssueEntry;
+  /** Assigned to the viewer, where the tracker said who the viewer is. */
+  assignedToYou?: boolean;
   selected: boolean;
   /** Only when the list spans more than one scope, where the key alone is ambiguous. */
   showScope: boolean;
@@ -47,15 +65,18 @@ function IssueRowImpl({
 }) {
   const locale = useFormattingLocale();
   const tracker = issueTrackerPresentation(entry.tracker);
+  const plainOpen =
+    entry.state.category === "open" && entry.state.name.trim().toLowerCase() === "open";
   return (
     <div
+      data-issue-row={assignedToYou ? "needs" : "quiet"}
       className={cn(
-        "flex items-center rounded-md [content-visibility:auto] [contain-intrinsic-block-size:56.5px]",
+        "group/pr-row flex items-center rounded-lg transition-colors duration-(--duration-hover) [content-visibility:auto] [contain-intrinsic-block-size:56px]",
         // The browser anchors scrolling on the selected row; a write that moves it to the top
         // would drag the list there with it.
         selected
-          ? "bg-accent [overflow-anchor:none] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
-          : "hover:bg-accent/60",
+          ? "bg-fill-active [overflow-anchor:none] forced-colors:outline-2 forced-colors:outline-solid forced-colors:-outline-offset-2"
+          : "hover:bg-fill-hover",
       )}
     >
       <button
@@ -70,14 +91,13 @@ function IssueRowImpl({
         onBlur={(event) => {
           if (!event.currentTarget.matches(":hover")) onIntent?.(null);
         }}
-        className={cn(
-          PULL_REQUEST_ROW_CLASS,
-          PULL_REQUEST_PAGE_ROW_CLASS,
-          "@container/issue-row-meta",
-        )}
+        className={cn(PULL_REQUEST_ROW_CLASS, PULL_REQUEST_PAGE_ROW_CLASS)}
       >
-        <IssueStateGlyph state={entry.state} />
+        <span className="mt-px inline-flex shrink-0 self-start">
+          <IssueStateGlyph state={entry.state} />
+        </span>
         <PullRequestRowLines
+          layout="page"
           number={<span className={PULL_REQUEST_ROW_NUMBER_CLASS}>{entry.displayKey}</span>}
           title={entry.title}
           status={
@@ -94,7 +114,7 @@ function IssueRowImpl({
                 </span>
               ) : null}
               {entry.commentCount > 0 ? (
-                <span className="inline-flex items-center gap-0.5 tabular-nums">
+                <span className="inline-flex items-center gap-1 text-ink-muted tabular-nums">
                   <MessageSquareIcon aria-hidden className="size-3" />
                   {formatCount(entry.commentCount, locale)}
                 </span>
@@ -103,9 +123,9 @@ function IssueRowImpl({
           }
           meta={
             <>
-              <PullRequestRowAuthor actor={entry.author} />
+              <PullRequestRowAuthor actor={entry.author} className="max-w-40" />
               {showTracker ? (
-                <span className="inline-flex shrink-0 items-center gap-1">
+                <span className="inline-flex shrink-0">
                   <tracker.Icon aria-hidden className="size-3" />
                   <span className="sr-only">{tracker.providerName}</span>
                 </span>
@@ -117,7 +137,7 @@ function IssueRowImpl({
                 </span>
               ) : null}
               {entry.labels.length > 0 ? (
-                <span className="hidden min-w-0 items-center gap-1 @xl/issue-row-meta:flex">
+                <span className="hidden min-w-0 items-center gap-1 @min-[42.75rem]/issue-list:flex">
                   {entry.labels.slice(0, 3).map((label, index) => (
                     <PullRequestLabelChip key={label.name} label={label}>
                       {index === 2 && entry.labels.length > 3 ? (
@@ -129,8 +149,16 @@ function IssueRowImpl({
               ) : null}
             </>
           }
+          metaStatus={
+            assignedToYou ? (
+              <span className="truncate text-ink">
+                <T>Assigned to you</T>
+              </span>
+            ) : plainOpen ? null : (
+              <span className="truncate">{entry.state.name}</span>
+            )
+          }
           updatedAt={entry.updatedAt}
-          layout="page"
         />
       </button>
     </div>

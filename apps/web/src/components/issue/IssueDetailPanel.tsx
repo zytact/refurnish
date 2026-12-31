@@ -846,7 +846,7 @@ export function IssueDetailPanel({
           ) : (
             <PullRequestDetailTitleRow className="group mt-1 gap-1">
               <h2
-                className="min-w-0 flex-1 text-base font-semibold leading-snug"
+                className="min-w-0 flex-1 text-title font-strong text-ink"
                 dir={textDirection(detail.title)}
               >
                 {detail.title}
@@ -864,7 +864,7 @@ export function IssueDetailPanel({
             </PullRequestDetailTitleRow>
           )}
 
-          <PullRequestMetaLine className="mt-2 min-h-5 text-xs text-muted-foreground">
+          <PullRequestMetaLine className="mt-1.5 min-h-5 text-xs text-ink-muted">
             <PullRequestActorLabel actor={detail.author} />
             <span>
               <T>

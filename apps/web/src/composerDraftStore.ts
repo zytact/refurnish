@@ -2989,20 +2989,13 @@ function toHydratedThreadDraft(
   const images = hydrateImagesFromPersisted(persistedDraft.attachments);
   const hydratedImageIds = new Set(images.map((image) => image.id));
 
-  // Migrate only references backed by actual attachments in this draft.
-  let prompt = persistedDraft.prompt;
-  for (const attachment of [...images, ...files]) {
-    prompt = removeInlineContextReference(
-      prompt,
-      toKindScopedComposerContextId(attachment.type, attachment.id),
-    ).prompt;
-  }
   return {
-    prompt: ensureInlineContextReferences(prompt, [
+    prompt: ensureInlineContextReferences(persistedDraft.prompt, [
       ...(persistedDraft.reviewComments ?? []).map(reviewCommentContextReference),
       ...(persistedDraft.previewAnnotations ?? []).map(previewAnnotationContextReference),
       ...(persistedDraft.threadContexts ?? []).map(threadContextReference),
       ...(persistedDraft.environmentContexts ?? []).map(environmentContextReference),
+      ...files.map(fileContextReference),
     ]),
     images,
     files,

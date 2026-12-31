@@ -57,7 +57,7 @@ import {
   UnplugIcon,
   XIcon,
   WifiOffIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import {
   memo,
   Fragment,

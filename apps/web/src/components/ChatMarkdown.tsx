@@ -59,7 +59,7 @@ import {
   StarIcon,
   TriangleAlertIcon,
   type LucideIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

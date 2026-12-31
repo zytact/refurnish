@@ -36,7 +36,7 @@ import {
   resolveProjectScope,
   resolveQueryEnvironmentIds,
   resolveSelectedEnvironmentId,
-  sortPullRequestGroups,
+  shapePullRequestGroups,
   withDiffStat,
   type PullRequestDiffStats,
   type PullRequestGroup,
@@ -355,15 +355,15 @@ export function usePullRequestDisplayGroups({
             : overridden,
       };
     });
-    return sortPullRequestGroups(
-      enriched,
+    return shapePullRequestGroups(enriched, {
       sort,
-      text,
-      (entry) =>
+      searchText: text,
+      hasMeasuredSize: (entry) =>
         entry.additions + entry.deletions > 0 ||
         readPullRequestDiffStat(statsByRow, entry) !== undefined,
       involvement,
-    );
+      viewers,
+    });
   })();
   const shownCount = displayGroups.reduce((count, group) => count + group.entries.length, 0);
   const hostActionsOf = pullRequestHostActions(hosts);

@@ -37,7 +37,7 @@ import {
   type RefObject,
 } from "react";
 
-import { ExternalLinkIcon, RotateCcwIcon } from "~/classicIcons";
+import { ExternalLinkIcon, RotateCcwIcon } from "lucide-react";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";

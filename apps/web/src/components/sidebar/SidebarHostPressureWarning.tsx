@@ -17,7 +17,7 @@ import {
 import { type HostPressure, hostPressureRanking } from "@t3tools/contracts/resourceTelemetry";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useMessages, plural, part } from "gt-react";
-import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "~/classicIcons";
+import { CalendarClockIcon, CircleCheckIcon, ClockIcon, TriangleAlertIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";

@@ -18,7 +18,7 @@ import {
   RotateCcwIcon,
   TrendingUpIcon,
   type LucideIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -425,6 +425,24 @@ export function ThreadDetailsContext({
         ? gt`Context: ${{ used: usedTokens }} / ${{ max: maxTokensFormatted }} tokens, ${{ percent: Math.round(used) }}% used`
         : gt`Context: ${{ used: usedTokens }} / ${{ max: maxTokensFormatted }} tokens used`
       : gt`Context: ${{ usedTokens }} tokens used`;
+  const breakdown = [
+    inputTokens === null
+      ? null
+      : cachedInputTokens !== null && cachedInputTokens > 0
+        ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
+        : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`,
+    outputTokens !== null ? gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}` : null,
+    threshold !== null && threshold > 0
+      ? formatContextWindowCompactionMessage(threshold, m, locale)
+      : null,
+  ].filter((line) => line !== null);
+  const contextDescription = [
+    used !== null ? gt`Context: ${{ used: Math.round(used) }}% used` : contextLabel,
+    maxTokensFormatted !== null ? `${usedTokens} / ${maxTokensFormatted}` : null,
+    ...breakdown,
+  ]
+    .filter(Boolean)
+    .join(". ");
   return (
     <ThreadDetailsSection
       headingId="thread-details-context-heading"
@@ -440,7 +458,7 @@ export function ThreadDetailsContext({
         <div className="flex min-w-0 items-center gap-1">
           <Tooltip>
             <CollapsibleTrigger
-              aria-label={contextLabel}
+              aria-label={contextDescription}
               render={
                 <TooltipTrigger
                   render={
@@ -489,19 +507,9 @@ export function ThreadDetailsContext({
                 {maxTokens !== null ? (
                   <span>{gt`${{ used: usage.usedTokens.toLocaleString(locale) }} of ${{ max: maxTokens.toLocaleString(locale) }} tokens`}</span>
                 ) : null}
-                {threshold !== null && threshold > 0 ? (
-                  <span>{formatContextWindowCompactionMessage(threshold, m, locale)}</span>
-                ) : null}
-                {inputTokens !== null ? (
-                  <span>
-                    {cachedInputTokens !== null && cachedInputTokens > 0
-                      ? gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}, ${{ cached: cachedInputTokens.toLocaleString(locale) }} cached`
-                      : gt`Input: ${{ tokens: inputTokens.toLocaleString(locale) }}`}
-                  </span>
-                ) : null}
-                {outputTokens !== null ? (
-                  <span>{gt`Output: ${{ tokens: outputTokens.toLocaleString(locale) }}`}</span>
-                ) : null}
+                {breakdown.map((line) => (
+                  <span key={line}>{line}</span>
+                ))}
               </div>
             </TooltipPopup>
           </Tooltip>

@@ -136,8 +136,7 @@ export function ThreadProjectPicker(props: {
         <CommandPaletteContent
           aria-label={label}
           autoHighlight="always"
-          footerActionLabel={gt`Move`}
-          footerTrailing={
+          footer={
             <span className="text-muted-foreground text-xs">
               <T>Files don't move</T>
             </span>

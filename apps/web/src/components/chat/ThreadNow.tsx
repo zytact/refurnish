@@ -1,3 +1,4 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { CircleAlertIcon, RefreshCwIcon } from "lucide-react";
 import {
   createContext,
@@ -43,6 +44,16 @@ export interface ThreadNowItem {
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
   readonly details?: ReactNode;
+  /** The child threads this line already names, so a list beside it can leave them out. */
+  readonly childThreadIds?: ReadonlyArray<ThreadId>;
+  /** The composer separates the background process from the current turn. */
+  readonly background?: {
+    readonly summary: string;
+    readonly preview: string;
+    readonly command: boolean;
+    readonly startedAtMs: number | null;
+    readonly controls: ReactNode;
+  };
 }
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */

@@ -17,7 +17,7 @@ function BranchMark({ joined }: { joined: boolean }) {
     <svg
       aria-hidden
       viewBox="0 0 120 72"
-      className="h-20 w-32 text-muted-foreground/60"
+      className="h-12 w-20 text-ink-faint"
       fill="none"
       stroke="currentColor"
       strokeWidth={2}
@@ -96,7 +96,11 @@ export function PullRequestListEmptyState({
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => openCommandPalette({ open: "add-project" })}
+          >
             <PlusIcon className="size-3.5" />
             <T>Add project</T>
           </Button>
@@ -107,10 +111,7 @@ export function PullRequestListEmptyState({
 
   if (searching) {
     return (
-      <PullRequestListGhost
-        rows={5}
-        caption={gt`Searching every host for “${{ query: shownQuery }}”`}
-      />
+      <PullRequestListGhost caption={gt`Searching every host for “${{ query: shownQuery }}”`} />
     );
   }
 

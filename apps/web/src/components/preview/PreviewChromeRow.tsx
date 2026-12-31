@@ -6,7 +6,7 @@ import {
   ExternalLink,
   MousePointerClick,
   PictureInPicture2,
-} from "~/classicIcons";
+} from "lucide-react";
 import {
   type FormEvent,
   type KeyboardEvent,

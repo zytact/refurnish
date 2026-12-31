@@ -9,7 +9,7 @@ import {
   PinIcon,
   PinOffIcon,
   RouteIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { AuthRelayWriteScope } from "@t3tools/contracts/auth";

@@ -542,7 +542,13 @@ it.each(["new", "existing"] as const)(
     using _uploads = acceptAttachmentUploads();
     const editor = page.getByTestId("composer-editor");
     await expect.element(editor).toBeVisible();
-    await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+    await expect
+      .element(
+        kind === "new"
+          ? page.getByText("render", { exact: true }).first()
+          : page.getByRole("button", { name: "New thread in render" }).first(),
+      )
+      .toBeVisible();
 
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -1767,7 +1773,7 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   );
   const toggleDetails = page.getByRole("button", { name: "Toggle thread details panel" });
   await toggleDetails.click();
-  const claudeContext = page.getByText("250k / 1m", { exact: true });
+  const claudeContext = page.getByRole("button", { name: /Context: .*250k \/ 1m/ });
   await expect.element(claudeContext).toBeVisible();
 
   await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
@@ -1778,7 +1784,13 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await userEvent.keyboard("{Escape}");
   await expect.element(toggleDetails).toHaveAttribute("aria-pressed", "false");
   await toggleDetails.click();
-  await expect.element(page.getByText("Local checkout", { exact: true })).toBeVisible();
+  await expect
+    .element(
+      page
+        .getByRole("region", { name: "Workspace", exact: true })
+        .getByText("Local checkout", { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 

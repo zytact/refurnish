@@ -14,7 +14,14 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type M, msg, T, useGT, useMessages } from "gt-react";
-import { FolderGit2Icon, FolderGitIcon, FolderIcon, PlusIcon, ScaleIcon } from "lucide-react";
+import {
+  FolderGit2Icon,
+  FolderGitIcon,
+  FolderIcon,
+  MessageSquareDashedIcon,
+  PlusIcon,
+  ScaleIcon,
+} from "lucide-react";
 import {
   Fragment,
   type Ref,
@@ -137,6 +144,7 @@ export interface BranchToolbarHandle {
 interface BranchToolbarProps {
   layout?: "composer" | "panel";
   panelSection?: "all" | "machine" | "workspace" | "branch";
+  panelEnvironmentActions?: ReactNode;
   /** Marks the machine row's icon with local checkout or worktree, for when no workspace row shows. */
   badgeWorkspaceMode?: boolean;
   /** The machine row is hidden, so the workspace row shows even for a folder with no worktrees. */
@@ -148,6 +156,7 @@ interface BranchToolbarProps {
   projectId: ProjectId;
   worktreePath: string | null;
   isServerThread: boolean;
+  noProject?: boolean;
   /** Offers the workspace choice: the project folder is a repository or tracks one. */
   showGitControls: boolean;
   /** False when the project folder has no branch of its own to pick. Defaults to `showGitControls`. */
@@ -166,7 +175,7 @@ interface BranchToolbarProps {
   onCheckoutPullRequestRequest?: (reference: string) => void;
   onComposerFocusRequest?: () => void;
   composerTarget?: ComposerThreadTarget | undefined;
-  /** Shown at the end of the composer strip, such as the new thread's permissions. */
+  /** Actions for this panel row, or the controls at the end of the composer strip. */
   trailing?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
@@ -208,6 +217,7 @@ function showWorkspaceContextMenu(event: ReactMouseEvent, workspacePath: string,
 
 interface RunContextSelectorProps {
   mode?: "toolbar" | "machine" | "workspace";
+  panelEnvironmentActions?: ReactNode;
   badgeWorkspaceMode?: boolean;
   workspaceRoot?: string;
   forceNewWorktree: boolean;
@@ -234,6 +244,7 @@ interface RunContextSelectorProps {
 
 const RunContextSelector = memo(function RunContextSelector({
   mode = "toolbar",
+  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   workspaceRoot,
   forceNewWorktree: requestedForceNewWorktree,
@@ -287,11 +298,10 @@ const RunContextSelector = memo(function RunContextSelector({
         ? resolveEnvModeLabel("worktree", m)
         : resolveCurrentWorkspaceLabel(activeWorktreePath, m);
   const isPanel = mode !== "toolbar";
-  const showMachineMenu = mode !== "workspace" && (showEnvironmentPicker || addTargets.length > 0);
+  const showMachineMenu =
+    mode !== "workspace" && !envLocked && (showEnvironmentPicker || addTargets.length > 0);
   const showWorkspaceMenu =
     mode !== "machine" && offersWorkspaceModes && (mode === "toolbar" || !forceNewWorktree);
-  const isLocked =
-    envLocked || (mode === "machine" ? !showMachineMenu : envModeLocked || !showWorkspaceMenu);
   const showEnvironmentIndicator = mode === "machine" || (mode === "toolbar" && showToolbarMachine);
   const machineLabel = autoEnvironmentLabel ?? activeEnvironment?.label ?? gt`Run on`;
   const context = showEnvironmentIndicator ? machineLabel : workspaceLabel;
@@ -300,6 +310,12 @@ const RunContextSelector = memo(function RunContextSelector({
     forceNewWorktree || (effectiveEnvMode === "worktree" && !activeWorktreePath)
       ? null
       : (activeWorktreePath ?? workspaceRoot);
+  // A bound thread still has a path and editor actions, even when it cannot switch machines.
+  const showPath = mode === "machine" && !!workspacePath;
+  const isLocked =
+    mode === "machine"
+      ? !showMachineMenu && !showPath && !panelEnvironmentActions
+      : envLocked || envModeLocked || !showWorkspaceMenu;
   const handleContextMenu = (event: ReactMouseEvent) => {
     if (isPanel && workspacePath) {
       showWorkspaceContextMenu(event, workspacePath, m);
@@ -366,7 +382,6 @@ const RunContextSelector = memo(function RunContextSelector({
           workspaceLabel
         )}
       </ComposerContextLabel>
-      {mode === "machine" && !offersWorkspaceModes ? workspaceIcon : null}
     </>
   );
 
@@ -390,7 +405,13 @@ const RunContextSelector = memo(function RunContextSelector({
   return (
     <Menu open={menuOpen} onOpenChange={setMenuOpen}>
       <MenuTrigger
-        render={isPanel ? <ThreadDetailsControl part="select" /> : <ComposerControl size="xs" />}
+        render={
+          isPanel ? (
+            <ThreadDetailsControl part={panelEnvironmentActions ? "row" : "select"} />
+          ) : (
+            <ComposerControl size="xs" />
+          )
+        }
         className={isPanel ? undefined : "min-w-0 max-w-[48%] flex-initial justify-start"}
         onContextMenu={handleContextMenu}
         onMouseDownCapture={
@@ -411,15 +432,21 @@ const RunContextSelector = memo(function RunContextSelector({
       </MenuTrigger>
       <MenuPopup
         align="start"
-        side={isPanel ? "bottom" : "top"}
+        side={mode === "machine" ? "right" : isPanel ? "bottom" : "top"}
+        collisionAvoidance={
+          mode === "machine" ? { side: "flip", align: "shift", fallbackAxisSide: "end" } : undefined
+        }
         className={
-          isPanel
-            ? "w-(--anchor-width)"
-            : previousWorktreeLabel
-              ? "w-[min(21rem,calc(100vw-2rem))]"
-              : undefined
+          mode === "machine"
+            ? "w-[max(15rem,var(--anchor-width))]"
+            : isPanel
+              ? "w-(--anchor-width)"
+              : previousWorktreeLabel
+                ? "w-[min(21rem,calc(100vw-2rem))]"
+                : undefined
         }
         onKeyDown={(event) =>
+          showMachineMenu &&
           handleHighlightedPinKeyDown(
             event,
             keybindings,
@@ -430,6 +457,14 @@ const RunContextSelector = memo(function RunContextSelector({
         }
         {...(!isPanel ? composerFloatingLayerProps : {})}
       >
+        {showPath ? (
+          <MenuGroup>
+            <MenuGroupLabel>{activeEnvironment?.label ?? gt`Environment`}</MenuGroupLabel>
+            <div dir="auto" className="px-2 py-1 text-xs text-muted-foreground break-all">
+              {workspacePath}
+            </div>
+          </MenuGroup>
+        ) : null}
         {showMachineMenu ? (
           <>
             <MenuGroup>
@@ -453,8 +488,8 @@ const RunContextSelector = memo(function RunContextSelector({
                       if (autoEnvironmentLabel) onAutoEnvironment?.();
                     }}
                   >
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <ScaleIcon className="size-3" aria-hidden="true" />
+                    <span className="flex min-w-0 items-center gap-2">
+                      <ScaleIcon className="size-4 text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0 truncate">
                         {autoEnvironmentLabel ?? gt`Auto balance`}
                       </span>
@@ -478,8 +513,11 @@ const RunContextSelector = memo(function RunContextSelector({
                         value={env.environmentId}
                         closeOnClick
                       >
-                        <span className="flex w-full min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
+                        <span className="flex w-full min-w-0 items-center gap-2">
+                          <EnvironmentMachineIcon
+                            kind={env.machine}
+                            className="size-4 shrink-0 text-muted-foreground"
+                          />
                           <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                             {env.label}
                           </span>
@@ -499,7 +537,7 @@ const RunContextSelector = memo(function RunContextSelector({
                 <MenuSub>
                   <MenuSubTrigger>
                     <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                      <PlusIcon className="size-3" />
+                      <PlusIcon className="size-4 text-muted-foreground" />
                       <span className="min-w-0 truncate">
                         <T>Add to another machine</T>
                       </span>
@@ -511,8 +549,11 @@ const RunContextSelector = memo(function RunContextSelector({
                         key={target.environmentId}
                         onClick={() => onAddToMachine(target.environmentId)}
                       >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          <EnvironmentMachineIcon kind={target.machine} className="size-3" />
+                        <span className="flex min-w-0 items-center gap-2">
+                          <EnvironmentMachineIcon
+                            kind={target.machine}
+                            className="size-4 text-muted-foreground"
+                          />
                           <span className="min-w-0 truncate" dir={textDirection(target.label)}>
                             {target.label}
                           </span>
@@ -546,18 +587,18 @@ const RunContextSelector = memo(function RunContextSelector({
                 value="local"
                 closeOnClick
               >
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex min-w-0 items-center gap-2">
                   {activeWorktreePath ? (
-                    <FolderGitIcon className="size-3" />
+                    <FolderGitIcon className="size-4 text-muted-foreground" />
                   ) : (
-                    <FolderIcon className="size-3" />
+                    <FolderIcon className="size-4 text-muted-foreground" />
                   )}
                   <MiddleTruncate value={resolveCurrentWorkspaceLabel(activeWorktreePath, m)} />
                 </span>
               </MenuRadioItem>
               <MenuRadioItem disabled={envModeLocked} value="worktree" closeOnClick>
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <FolderGit2Icon className="size-3" />
+                <span className="flex min-w-0 items-center gap-2">
+                  <FolderGit2Icon className="size-4 text-muted-foreground" />
                   <span className="min-w-0 truncate">{resolveEnvModeLabel("worktree", m)}</span>
                 </span>
               </MenuRadioItem>
@@ -568,6 +609,12 @@ const RunContextSelector = memo(function RunContextSelector({
               ) : null}
             </MenuRadioGroup>
           </MenuGroup>
+        ) : null}
+        {panelEnvironmentActions ? (
+          <>
+            {showPath || showMachineMenu ? <MenuSeparator /> : null}
+            {panelEnvironmentActions}
+          </>
         ) : null}
       </MenuPopup>
     </Menu>
@@ -738,6 +785,7 @@ function useLabelsOverflow(): readonly [
 export const BranchToolbar = memo(function BranchToolbar({
   layout = "composer",
   panelSection = "all",
+  panelEnvironmentActions,
   badgeWorkspaceMode = false,
   machineRowHidden = false,
   forceNewWorktree = false,
@@ -747,6 +795,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   projectId,
   worktreePath,
   isServerThread,
+  noProject = false,
   showGitControls,
   showBranchControls = showGitControls,
   draftId,
@@ -882,19 +931,26 @@ export const BranchToolbar = memo(function BranchToolbar({
       (panelSection === "all" || panelSection === "workspace");
     const showBranchRow = panelSection === "all" || panelSection === "branch";
     // Thread details hides a block only when it is `:empty`, so skip the wrapper too.
-    if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return null;
+    if (!showMachineRow && !showWorkspaceRow && !showBranchRow) return trailing ?? null;
     return (
       <div className="flex w-full flex-col" data-thread-panel-run-context>
         {showMachineRow ? (
-          <RunContextSelector
-            {...runContextProps}
-            mode="machine"
-            badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
-          />
+          <div className="flex min-w-0 items-center">
+            <div className="min-w-0 flex-1">
+              <RunContextSelector
+                {...runContextProps}
+                mode="machine"
+                panelEnvironmentActions={panelEnvironmentActions}
+                badgeWorkspaceMode={badgeWorkspaceMode && showGitControls}
+              />
+            </div>
+            {panelSection === "machine" ? trailing : null}
+          </div>
         ) : null}
         {showWorkspaceRow ? <RunContextSelector {...runContextProps} mode="workspace" /> : null}
         {showBranchRow ? (
           <BranchToolbarBranchSelector
+            panelActions={trailing}
             displayMode="panel"
             forceNewWorktree={forceNewWorktree}
             className="w-full"
@@ -916,18 +972,20 @@ export const BranchToolbar = memo(function BranchToolbar({
     );
   }
 
+  const compactWorkspace = isServerThread && envLocked && showGitControls && showBranchControls;
   return (
     <ComposerSurface.ContextStrip
-      ref={attachStrip}
-      data-compact={labelsOverflow ? "" : undefined}
+      ref={compactWorkspace ? undefined : attachStrip}
+      data-workspace-summary={compactWorkspace || undefined}
+      data-compact={!compactWorkspace && labelsOverflow ? "" : undefined}
       className={cn("gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground")}
     >
-      {showGitControls ? (
+      {!compactWorkspace && showGitControls ? (
         <div className="contents @xl/composer-surface:hidden">
           <RunContextSelector {...runContextProps} />
         </div>
       ) : null}
-      {showGitControls || showEnvironmentIndicator ? (
+      {!compactWorkspace && (showGitControls || showEnvironmentIndicator) ? (
         <div
           className={cn(
             "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
@@ -994,6 +1052,16 @@ export const BranchToolbar = memo(function BranchToolbar({
         <BranchToolbarBranchSelector
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}
+          workspaceDetails={
+            compactWorkspace ? (
+              <>
+                {activeEnvironmentOption ? (
+                  <RunContextSelector {...runContextProps} mode="machine" />
+                ) : null}
+                <RunContextSelector {...runContextProps} mode="workspace" />
+              </>
+            ) : null
+          }
           className="min-w-0 flex-initial justify-end @xl/composer-surface:ml-auto"
           environmentId={environmentId}
           threadId={threadId}
@@ -1008,6 +1076,26 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
+      {noProject ? (
+        <SharedTooltipTrigger
+          label={activeProject.workspaceRoot}
+          render={
+            <span
+              data-composer-context-control
+              data-composer-no-project
+              className="inline-flex h-6 min-w-0 items-center gap-1.5 px-1.75"
+              onContextMenu={(event) =>
+                showWorkspaceContextMenu(event, activeProject.workspaceRoot, m)
+              }
+            />
+          }
+        >
+          <MessageSquareDashedIcon aria-hidden="true" className="size-3 shrink-0" />
+          <ComposerContextLabel>
+            <T>No project</T>
+          </ComposerContextLabel>
+        </SharedTooltipTrigger>
+      ) : null}
       {trailing}
     </ComposerSurface.ContextStrip>
   );
