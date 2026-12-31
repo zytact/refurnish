@@ -42,6 +42,7 @@ export interface PreviewMoreMenuActions {
   readonly toggleNativePictureInPicture?: () => void;
   readonly find?: () => void;
   /** Lets an agent use a tab you opened. */
+  readonly releaseControl?: () => void;
 }
 
 interface Props {
@@ -121,6 +122,11 @@ export function PreviewMoreMenu({
           </MenuItem>
         ) : null}
         {move ? <MenuItem onClick={move.onMove}>{move.label}</MenuItem> : null}
+        {actions.releaseControl ? (
+          <MenuItem onClick={actions.releaseControl} disabled={disabled}>
+            <T>Release control</T>
+          </MenuItem>
+        ) : null}
         <MenuItem onClick={onToggleDeviceToolbar} disabled={disabled}>
           {deviceToolbarVisible ? gt`Hide device toolbar` : gt`Show device toolbar`}
         </MenuItem>

@@ -49,9 +49,7 @@ export interface ComposerThreadRequestSource {
  * The request a row holds when this thread can answer it now. Answered requests and ones a
  * fork inherited (only the asking thread can answer) return null, using the cards' own rules.
  */
-export function composerThreadRequest(
-  source: ComposerThreadRequestSource,
-): ComposerThreadRequest | null {
+function composerThreadRequest(source: ComposerThreadRequestSource): ComposerThreadRequest | null {
   const { item, visibility } = source;
   switch (item.type) {
     case "secret_request":

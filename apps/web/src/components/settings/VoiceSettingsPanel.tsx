@@ -83,6 +83,10 @@ import {
   useCleanupGrant,
   useRawAudioChoice,
 } from "../../speech/voiceConsent";
+import {
+  useLiveVoicePreviewPreference,
+  usePrefersReducedMotion,
+} from "../../speech/voiceLivePreview";
 import { updateClientSettings, useClientSettings } from "../../hooks/useSettings";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
@@ -137,11 +141,13 @@ import { ModelCatalogToolbar } from "./ModelCatalogToolbar";
 import {
   SETTINGS_PICKER_TRIGGER_CLASSNAME,
   SettingsInertControl,
+  SETTINGS_SECTION_HEADING_CLASSNAME,
   SettingsPageContainer,
   SettingsRow,
   SettingsSearchTarget,
   SettingsSection,
   useSettingsControlLock,
+  SettingsSectionRule,
 } from "./settingsLayout";
 import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
@@ -452,7 +458,7 @@ function DictionaryEditor(props: {
           {words.map(({ term, aliases }) => (
             <li
               key={term}
-              className="flex items-center gap-1 rounded-md border border-border/60 bg-muted/30 py-0.5 pl-2 pr-0.5 text-xs"
+              className="flex items-center gap-1 rounded-md border border-(--calm-page-line) bg-muted/30 py-0.5 pl-2 pr-0.5 text-xs"
             >
               <bdi dir={textDirection(term)} className="font-medium">
                 {term}
@@ -916,7 +922,7 @@ function SpeechEngineRows({
         devicePreference
         description={
           supported.supportsStreaming
-            ? gt`Transcribe while recording. Either way, the draft updates after you stop. Turn off to transcribe after stopping, which may help when transcription falls behind.`
+            ? gt`Transcribe while recording for faster results and live words in the composer. Turn off to transcribe after stopping, which may help when transcription falls behind.`
             : gt`This model doesn’t support native streaming.`
         }
         control={
@@ -1124,10 +1130,13 @@ function SpeechModelSummaryRow({
 function AdvancedGroup(props: { title: string; id?: string; children: ReactNode }) {
   return (
     <SettingsSearchTarget id={props.id} role="group" aria-label={props.title}>
-      <h3 className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground sm:px-4">
-        {props.title}
-      </h3>
-      <div className="*:not-first:border-t *:not-first:border-border/50">{props.children}</div>
+      <div className="flex items-center gap-2 px-3 pt-4 pb-1 sm:px-4">
+        <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{props.title}</h3>
+        <SettingsSectionRule />
+      </div>
+      <div className="*:not-first:border-t *:not-first:border-(--calm-page-line)">
+        {props.children}
+      </div>
     </SettingsSearchTarget>
   );
 }
@@ -1220,7 +1229,7 @@ function SpeechModelBrowser(props: {
         onDownloadedOnly={setDownloadedOnly}
       />
       <div
-        className="mt-2 mb-2 max-h-96 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60"
+        className="mt-2 mb-2 max-h-96 divide-y divide-(--calm-page-line) overflow-y-auto rounded-lg border border-(--calm-page-line)"
         role="region"
         aria-label={gt`Transcription models`}
         tabIndex={0}
@@ -1381,7 +1390,7 @@ function TranscriptionTest(props: {
         }
       >
         {showTranscript ? (
-          <div className="mt-3 flex items-start gap-3 rounded-lg border border-border/60 bg-muted/30 py-1 ps-3 pe-1">
+          <div className="mt-3 flex items-start gap-3 rounded-lg border border-(--calm-page-line) bg-muted/30 py-1 ps-3 pe-1">
             <div className="min-w-0 flex-1 py-1.5">
               {speech.preview || transcript !== null ? null : (
                 <p className="text-xs text-muted-foreground">
@@ -1443,6 +1452,8 @@ function TranscriptionTest(props: {
 export function VoiceSettingsPanel() {
   const subsection = useSettingsSubsection();
   const [rawAudio, setRawAudio] = useRawAudioChoice();
+  const [liveVoicePreview, setLiveVoicePreview] = useLiveVoicePreviewPreference();
+  const prefersReducedMotion = usePrefersReducedMotion();
   const messages = useMessages();
   const setting = useSearchableSetting();
   const gt = useGT();
@@ -1868,6 +1879,23 @@ export function VoiceSettingsPanel() {
           }
         />
         <SettingsRow
+          {...setting("voice-live-preview")}
+          devicePreference
+          description={
+            prefersReducedMotion
+              ? gt`Show words in the composer as you speak. Off while Reduce Motion is enabled.`
+              : gt`Show words in the composer as you speak with a streaming model.`
+          }
+          control={
+            <Switch
+              aria-label={gt`Show words while dictating`}
+              disabled={prefersReducedMotion}
+              checked={liveVoicePreview && !prefersReducedMotion}
+              onCheckedChange={setLiveVoicePreview}
+            />
+          }
+        />
+        <SettingsRow
           {...setting("voice-raw-audio")}
           devicePreference
           description={gt`Attach a recording instead of transcribing it when the model supports audio.`}
@@ -2112,7 +2140,8 @@ export function VoiceSettingsPanel() {
                     maxLength={50}
                     placeholder={gt({ context: "example voice correction cue" })`sorry`}
                     aria-label={gt`Correction cue`}
-                    className="@min-[32rem]/settings-row:w-40"
+                    dir="auto"
+                    className="@min-[32rem]/settings-row:w-45"
                     onBlur={(event) => {
                       const next = event.target.value.trim();
                       if (next !== settings.speechCorrectionWord)

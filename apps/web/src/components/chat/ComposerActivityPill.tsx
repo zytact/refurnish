@@ -202,7 +202,7 @@ function inFixedOrder(notices: ReadonlyArray<Notice>): Notice[] {
  * question, read aloud, any other notice that needs you (errors, then warnings), then the
  * thread's working state, and last a passive fact on its own.
  */
-export function composerPillFace(input: {
+function composerPillFace(input: {
   readonly request: boolean;
   readonly voice: boolean;
   readonly limit: boolean;

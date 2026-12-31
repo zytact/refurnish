@@ -167,7 +167,6 @@ export function useThreadActionMenu(input: {
     };
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId, m);
-    const groups = joinableGroups([thread]);
     const canOperate = readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
     // Server visits override local watermarks, including mark-unread rewinds.
     const lastVisitedAt =
@@ -188,7 +187,7 @@ export function useThreadActionMenu(input: {
         canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
         isPoppedOut: wasPoppedOut,
         canRename: onStartRename !== undefined,
-        ...(groups ? { grouped: !!thread.group, groups } : {}),
+        ...(joinableGroups([thread]) ? { grouped: !!thread.group } : {}),
         branch: thread.branch ?? null,
         isPinned: thread.pinnedAt != null,
         isSettled: supports.settlement && thread.settledOverride === "settled",
@@ -206,6 +205,7 @@ export function useThreadActionMenu(input: {
         canContinueElsewhere:
           threadCanStartHandoff(thread.handoff) && readCanMoveThreads(threadRef.environmentId),
         canTurnIntoProject: canTurnThreadIntoProject(threadRef),
+        confirmsDelete: confirmThreadDelete,
         ...(shortcutLabel ? { shortcutLabel } : {}),
       },
       m,
@@ -242,12 +242,6 @@ export function useThreadActionMenu(input: {
         if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result), m);
         }
-        return;
-      }
-      if (action.startsWith("group:")) {
-        // Read again: a group can be renamed or removed while the menu is open.
-        const group = joinableGroups([thread])?.find((g) => g.id === action.slice("group:".length));
-        if (group) void setThreadGroups([{ thread, group }]);
         return;
       }
       const reportFailure = async (
@@ -416,7 +410,9 @@ export function useThreadActionMenu(input: {
         case "archive": {
           if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>
-              api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`)),
+              api.dialogs.confirm(m(msg`Archive thread "${{ title: thread.title }}"?`), {
+                confirmLabel: m(msg({ context: "verb, archive the thread" })`Archive`),
+              }),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;
           }
@@ -445,7 +441,10 @@ export function useThreadActionMenu(input: {
                   m(msg`Delete thread "${{ title: thread.title }}"?`),
                   m(msg("This permanently clears conversation history for this thread.")),
                 ].join("\n"),
-                { variant: "destructive" },
+                {
+                  variant: "destructive",
+                  confirmLabel: m(msg({ context: "verb, delete the thread" })`Delete`),
+                },
               ),
             );
             if (confirmed._tag === "Failure" || !confirmed.value) return;

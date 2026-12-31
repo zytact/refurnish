@@ -125,7 +125,7 @@ interface Series {
 }
 
 /** Areas for each provider over the periods, biggest first so smaller ones draw on top. */
-export function spendSeries(
+function spendSeries(
   keys: readonly string[],
   byPeriod: ReadonlyMap<string, DailyTotals | HourlyTotals>,
   providers: readonly UsageProviderKind[],

@@ -15,7 +15,7 @@ export * from "@t3tools/client-runtime/thread-row-layout";
  * for an ask, an error or an unread reply. Everything else waits in the layout setting, and saved
  * layouts retain their original cards.
  */
-export const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
+const DESKTOP_DEFAULT_STORED_LAYOUT: NonNullable<
   Parameters<typeof resolveSharedSidebarRowLayout>[1]
 > = {
   top: ["title", "time"],

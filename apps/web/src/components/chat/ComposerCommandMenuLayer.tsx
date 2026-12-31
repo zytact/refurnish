@@ -33,7 +33,7 @@ const SURFACE_VARS = [
  * The composer card's glass and outline, resolved for the current theme. A portaled layer sits
  * outside the composer shell that defines them, so it carries them as runtime variables.
  */
-export function readComposerSurfaceStyle(element: Element): ComposerSurfaceStyle {
+function readComposerSurfaceStyle(element: Element): ComposerSurfaceStyle {
   const view = element.ownerDocument.defaultView ?? window;
   const computed = view.getComputedStyle(element);
   const style: ComposerSurfaceStyle = {};

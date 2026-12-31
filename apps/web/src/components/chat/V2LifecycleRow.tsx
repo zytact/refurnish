@@ -39,13 +39,14 @@ import {
 } from "@t3tools/client-runtime/state/subagent-display";
 import type { ThreadId, EnvironmentId, NodeId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import type {
-  OrchestrationV2ModelSwitch,
-  OrchestrationV2Notification,
-  OrchestrationV2ThreadReference,
-  OrchestrationV2TurnItem,
-  OrchestrationV2RemoteTaskChild,
-  OrchestrationV2Subagent,
+import {
+  RUN_STOPPED_BY_USER_REASON,
+  type OrchestrationV2ModelSwitch,
+  type OrchestrationV2Notification,
+  type OrchestrationV2ThreadReference,
+  type OrchestrationV2TurnItem,
+  type OrchestrationV2RemoteTaskChild,
+  type OrchestrationV2Subagent,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ServerProvider } from "@t3tools/contracts/server";
@@ -115,8 +116,10 @@ export function V2LifecycleRow(props: {
         }
         label={
           <span className="wrap-anywhere">
-            {gt`Run interrupted`}
-            {reason ? <span className="whitespace-pre-wrap opacity-70"> {reason}</span> : null}
+            {item.message === RUN_STOPPED_BY_USER_REASON ? reason : gt`Run interrupted`}
+            {reason && item.message !== RUN_STOPPED_BY_USER_REASON ? (
+              <span className="whitespace-pre-wrap opacity-70"> {reason}</span>
+            ) : null}
             {props.stoppedBy ? (
               <>
                 {" "}
