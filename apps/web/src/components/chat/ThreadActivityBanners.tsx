@@ -334,14 +334,12 @@ function backgroundWorkNowItem(
   );
   // A provider can use a whole shell script as the task description. Keep it out of the summary.
   const summary =
-    only?.kind === "command" && !presentation.waiting
-      ? resolve(msg("Working"))
-      : only
-        ? presentPendingBackgroundWork(
-            input.tasks.map((task) => ({ ...task, description: "" })),
-            resolve,
-          )?.title
-        : presentation.title;
+    only === undefined
+      ? presentation.title
+      : presentPendingBackgroundWork(
+          input.tasks.map((task) => ({ ...task, description: "" })),
+          resolve,
+        )?.title;
   const preview = only?.command
     ? commandDisplayText(only.command)
     : (only?.task.label ??

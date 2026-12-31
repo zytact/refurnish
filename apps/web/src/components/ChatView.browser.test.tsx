@@ -1882,6 +1882,21 @@ it("folds large logs containing thread links in both focused and redirected past
   expect(editor.element().textContent).not.toContain("retrying build job");
 });
 
+it("names a command left running after the turn instead of saying the agent is working", async () => {
+  const thread = {
+    ...threadWithHistory("background-command", 1),
+    pendingBackgroundTasks: [
+      { kind: "command" as const, taskId: "left-running", description: "pnpm dev" },
+    ],
+  };
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const pill = page.getByRole("button", { name: /Running a command/ });
+  await expect.element(pill).toBeVisible();
+  expect(pill.element().querySelector('[data-activity="spark"]')).toBeNull();
+  await expect.element(page.getByRole("button", { name: /^Working/ })).not.toBeInTheDocument();
+});
+
 // ChatView calls this once per render, so its calls count the screen's renders.
 vi.mock(import("~/components/ChatView.logic"), async (original) => {
   const logic = await original();

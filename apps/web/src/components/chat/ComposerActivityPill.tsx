@@ -724,6 +724,8 @@ export function ComposerActivityPill({
     )
   ) : attention ? (
     attention.icon
+  ) : backgroundOnly ? (
+    work.icon
   ) : (
     <ActivitySpinner />
   );
