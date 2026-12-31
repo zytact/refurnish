@@ -219,10 +219,10 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
       <button
         type="button"
         data-activity="submit"
-        disabled={pendingAction === "resume"}
+        disabled={pending}
         onClick={() => void toggle("resume")}
       >
-        {pending
+        {pendingAction === "resume"
           ? gt`Saving...`
           : scheduled
             ? gt`Cancel auto-resume`

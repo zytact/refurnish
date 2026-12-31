@@ -996,10 +996,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const cardDraft = useComposerThreadDraft(cardDraftTarget);
   const cardPreparingImages = usePreparingComposerImages(composerTargetKey(cardDraftTarget));
   const [cardPreviewFileId, setCardPreviewFileId] = useState<string | null>(null);
-  const questionTakesSnapShots =
-    supportsQuestionAttachments &&
-    activePendingProgress?.activeQuestion?.allowCustomAnswer !== false &&
-    !activePendingIsResponding;
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question request so off-screen voice commits ignore requests resolved afterward
   useLayoutEffect(() => {
@@ -1018,9 +1014,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   // Publish eligibility before async captures can observe a question the UI has already closed.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- registers the open question's attachment draft in the module tracker before async captures read it
   useLayoutEffect(() => {
-    if (!questionAttachmentTarget || !questionRequest || !questionTakesSnapShots) return;
+    if (!cardFilesTarget || !questionRequest || incomingPendingIsResponding) return;
     return trackOpenQuestionAttachmentDraft(routeThreadRef, {
-      draftId: questionAttachmentTarget,
+      draftId: cardFilesTarget,
       requestKeys: questionRequest.questions.map((question) =>
         questionAttachmentDraftId(
           environmentId,
@@ -1032,10 +1028,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     });
   }, [
     activeThreadId,
+    cardFilesTarget,
     environmentId,
-    questionAttachmentTarget,
+    incomingPendingIsResponding,
     questionRequest,
-    questionTakesSnapShots,
     routeThreadRef,
   ]);
   const attachmentTargetKey = composerTargetKey(attachmentDraftTarget);
@@ -2795,7 +2791,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     countReservedAttachments: () => countQuestionAttachments(cardRequestKeys),
     addComposerImage: (image) => addComposerDraftImages(cardDraftTarget, [image]),
     addComposerImagesToDraft: (images) => addComposerDraftImages(cardDraftTarget, images),
-    addComposerFilesToDraft: (files) => addComposerDraftFiles(cardDraftTarget, files),
+    addComposerFilesToDraft: (files, options) =>
+      addComposerDraftFiles(cardDraftTarget, files, options),
     removeComposerImageFromDraft: (imageId) => {
       if (!cardFilesTarget) return;
       releaseAttachmentUpload(imageId);
@@ -6024,7 +6021,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
   return (
     <>
-      {composerSuggestionsVisible && !props.threadRequest ? null : activityHost ? (
+      {activityHost ? (
         createPortal(activityPill, activityHost)
       ) : (
         <div className="relative">{activityPill}</div>

@@ -89,6 +89,7 @@ import {
   useComposerDraftStore,
   DraftId,
 } from "./composerDraftStore";
+import { restoreDraftAttachments } from "./components/chat/restoreDraftAttachments";
 import { waitForDraftHeroTransition } from "./components/chat/draftHeroTransition";
 import {
   addPreparingComposerImages,
@@ -456,6 +457,18 @@ describe("composerDraftStore file attachments", () => {
     const draft = store.getComposerDraft(threadRef);
     expect(draft?.images).toHaveLength(PROVIDER_SEND_TURN_MAX_ATTACHMENTS - 1);
     expect(draft?.files.map((file) => file.id)).toEqual(["file-accepted"]);
+  });
+
+  it("restores a sent file beside a different held one with the same name and size", () => {
+    const store = useComposerDraftStore.getState();
+    store.addFiles(threadRef, [makeFile("file-held")]);
+
+    restoreDraftAttachments(threadRef, [], [makeFile("file-sent")]);
+
+    expect(store.getComposerDraft(threadRef)?.files.map((file) => file.id)).toEqual([
+      "file-held",
+      "file-sent",
+    ]);
   });
 
   it("replaces a needs-reattach marker when the same file is picked again", () => {

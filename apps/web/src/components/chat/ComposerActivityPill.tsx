@@ -41,6 +41,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { tickTextContent } from "~/lib/tickTextContent";
 import { projectedWorkEntry } from "~/session-logic";
 import { useHiddenThreadKeys, useQuietThreadVisibleTurnItems } from "~/state/entities";
@@ -638,11 +639,19 @@ export function ComposerActivityPill({
   // What someone opened to look at closes on a press anywhere else. A question, an approval or a
   // request stays, so reading the thread never hides what waits for an answer.
   const frameRef = useRef<HTMLDivElement>(null);
-  useNoticeEscape(frameRef, notices.find((notice) => notice.closesOnEscape) ?? null);
+  // Escape only takes back a notice that is on screen: the pill's face, or one in the open panel.
+  useNoticeEscape(
+    frameRef,
+    faceNotice?.closesOnEscape
+      ? faceNotice
+      : open
+        ? (noticesBelow.find((notice) => notice.closesOnEscape) ?? null)
+        : null,
+  );
   const closesOnOutsidePress = open && !questionId && !cardShown && !approval && !attention;
   const closeOnOutsidePress = useEffectEvent((event: PointerEvent) => {
     const target = event.target;
-    if (!(target instanceof Element) || frameRef.current?.contains(target)) return;
+    if (!isElementOfAnyWindow(target) || frameRef.current?.contains(target)) return;
     // Its own menus and tooltips render in portals.
     if (target.closest("[data-base-ui-portal]")) return;
     setToggle({ key, open: false });
@@ -658,6 +667,10 @@ export function ComposerActivityPill({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
   useLayoutEffect(() => {
     if (working && runId) liveRun.current = runId;
+    else if (liveRun.current !== null && liveRun.current !== runId) {
+      liveRun.current = null;
+      setRecent(null);
+    }
     if (working || !runId || !completed || liveRun.current !== runId) return;
     setRecent(runId);
     if (open || questionId || dictating) return;
@@ -794,7 +807,7 @@ export function ComposerActivityPill({
           onClick={activity?.onChanges}
         >
           <FileDiffIcon />
-          <span className="truncate">
+          <span className="truncate" dir={totals.count === 1 ? "ltr" : undefined}>
             {totals.count === 1 ? (changes?.rootFiles[0]?.path ?? fileLabel) : fileLabel}
           </span>
           <span className="ms-auto">
@@ -824,7 +837,9 @@ export function ComposerActivityPill({
               ) : (
                 <BotIcon />
               )}
-              <span className="truncate">{title}</span>
+              <span className="truncate" dir={textDirection(title)}>
+                {title}
+              </span>
               <span className="ms-auto shrink-0 text-2xs text-muted-foreground">
                 <AgentElapsed
                   environmentId={activity.environmentId}

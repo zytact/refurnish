@@ -252,7 +252,6 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
       // Focus starts in the answer box, where a bare digit types, so a modifier selects there.
       let digit: number;
       if (isComposerEditorElement(target)) {
-        if (answerField) return;
         digit = answerBoxShortcutDigit(event);
       } else {
         if (event.metaKey || event.ctrlKey || event.altKey) return;

@@ -13,6 +13,7 @@ import {
   TextFieldSpeechControls,
   useTextFieldSpeech,
 } from "~/speech/useTextFieldSpeech";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
 import { textDirection } from "~/textDirection";
 
 import { ComposerContextActionsContext } from "../composerContextActions";
@@ -161,7 +162,7 @@ export function AssistantCitationCommentEditor({
       }}
       onBlur={(event) => {
         const next = event.relatedTarget;
-        if (next instanceof Node && event.currentTarget.contains(next)) return;
+        if (isElementOfAnyWindow(next) && event.currentTarget.contains(next)) return;
         if (!busy) onActiveChange(false, comment);
       }}
       onKeyDown={(event) => {

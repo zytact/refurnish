@@ -649,7 +649,7 @@ const ComposerCitationExtension = Node.create({
             // Tiptap hands a mousedown on the source link to ProseMirror, which would select the
             // chip, so the next keystroke would replace the citation.
             mousedown: (_view, event) =>
-              event.target instanceof Element &&
+              isElementOfAnyWindow(event.target) &&
               event.target.closest("[data-composer-citation-chip] a[href]") !== null,
           },
         },
@@ -988,7 +988,7 @@ const CITATION_QUOTE_SELECTOR = '[data-citation-quote="source"]';
 const CITATION_COMMENT_SELECTOR = '[data-citation-quote="comment-field"]';
 
 function isInCitationComment(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("[data-citation-comment-editor]") !== null;
+  return isElementOfAnyWindow(target) && target.closest("[data-citation-comment-editor]") !== null;
 }
 
 /** The citation just before or after another node, across at most the one space Cite inserts. */

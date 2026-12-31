@@ -12025,6 +12025,7 @@
   "506a52049f391bdb": ["保存在 ", ["environment"], "，适用于你的所有设备。"],
   "676ecb4db84abd47": ["使用 ", ["environment"], " 上设置的 CURSOR_API_KEY。"],
   "229961ee1c32a532": "权限受限",
+  "2ed2c209d7d5f72d": "No providers yet. Add one to start working with an agent.",
   "61eb4b3061c7057d": ["已移除 ", ["name"]],
   "bb83d16f0aa72f6c": "正在移除",
   "975655e836e0d160": "关闭",

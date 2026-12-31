@@ -627,20 +627,9 @@ export function buildThreadActionMenuItems(
             },
           ]
         : [],
-      open: [
-        ...(state.canFind
-          ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
-          : []),
-        ...(state.branch
-          ? [
-              {
-                id: "new-thread-on-branch" as const,
-                label: resolve(msg`New thread on ${{ branch: state.branch }}`),
-                icon: "message-square-plus",
-              },
-            ]
-          : []),
-      ],
+      open: state.canFind
+        ? [{ id: "find" as const, label: resolve(msg("Find in thread")), icon: "text-search" }]
+        : [],
       project: [
         { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
       ],

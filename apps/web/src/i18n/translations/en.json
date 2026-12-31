@@ -12464,6 +12464,7 @@
   "506a52049f391bdb": ["Saved on ", ["environment"], " for all your devices."],
   "676ecb4db84abd47": ["Uses the CURSOR_API_KEY set on ", ["environment"], "."],
   "229961ee1c32a532": "Limited permissions",
+  "2ed2c209d7d5f72d": "No providers yet. Add one to start working with an agent.",
   "61eb4b3061c7057d": ["Removed ", ["name"]],
   "bb83d16f0aa72f6c": "Removing",
   "975655e836e0d160": "Off",

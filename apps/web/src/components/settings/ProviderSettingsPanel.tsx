@@ -268,6 +268,10 @@ export function ProviderSettingsPanel({
   const openInstance = (next: ProviderInstanceId | null) => {
     // A save can finish after the user left for another page.
     if (router.state.location.pathname !== "/settings/providers") return;
+    if (next === null && router.state.location.state.settingsFromList) {
+      router.history.back();
+      return;
+    }
     void navigate({
       search: (previous) => ({ ...previous, instanceId: next ?? undefined }),
       hash: "",
@@ -778,7 +782,13 @@ export function EnvironmentProviderSettings({
       >
         <SettingsGroup divided={false} className="overflow-hidden">
           <div data-settings-divided="">
-            {rows.map(renderRow)}
+            {rows.length === 0 ? (
+              <p className="px-3 py-6 text-sm text-muted-foreground sm:px-4">
+                <T>No providers yet. Add one to start working with an agent.</T>
+              </p>
+            ) : (
+              rows.map(renderRow)
+            )}
             {canAddProvider ? (
               <button
                 type="button"

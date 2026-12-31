@@ -531,14 +531,22 @@ export function ServerBrowserSurface(props: {
     };
   }, [followSize]);
 
+  // A tab you opened is yours alone until someone else holds it or you let go of it.
+  const showsControlBar =
+    !empty &&
+    (agentOwned || (control !== null && !(control.canOperate && control.controller === "you")));
   // The bar has no button until the stream reports control, so its height before that is not final.
   const measuresControlBar = onControlBarHeight !== undefined && control !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the control bar's rendered height for an owner that sizes itself around the page
   useEffect(() => {
+    if (!measuresControlBar) return;
     const bar = controlBarRef.current;
-    if (!bar || !measuresControlBar) return;
+    if (!showsControlBar || !bar) {
+      controlBarResized(0);
+      return;
+    }
     return observeResize(bar, () => controlBarResized(bar.getBoundingClientRect().height));
-  }, [measuresControlBar]);
+  }, [measuresControlBar, showsControlBar]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- opens the preview stream client and paints its frames onto the canvas while visible
   useEffect(() => {
@@ -990,18 +998,15 @@ export function ServerBrowserSurface(props: {
     resetInput(textarea);
   };
 
-  // A tab you opened is yours alone until someone else holds it or you let go of it.
-  const controlShared =
-    agentOwned || (control !== null && !(control.canOperate && control.controller === "you"));
-
   return (
     <div
       className={cn("relative flex flex-col overflow-hidden", className)}
       data-server-browser-surface={tabId}
       onMouseUp={handleMouseUp}
     >
-      {!empty && controlShared ? (
+      {showsControlBar ? (
         <div
+          ref={controlBarRef}
           className={cn(
             "visible relative z-20 flex shrink-0 items-center justify-between gap-2 border-border bg-background px-2 py-1",
             controlPosition === "bottom" ? "order-last border-t" : "border-b",

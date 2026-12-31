@@ -72,6 +72,11 @@ describe("buildThreadActionMenuItems", () => {
     },
   );
 
+  it("offers a new thread on the branch once", () => {
+    const items = buildThreadActionMenuItems({ ...baseState, branch: "main" });
+    expect(items.filter((item) => item.id === "new-thread-on-branch")).toHaveLength(1);
+  });
+
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
       ...baseState,
