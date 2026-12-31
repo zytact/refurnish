@@ -756,7 +756,10 @@ export function useThreadActions() {
             "",
             m(msg("Delete the worktree too?")),
           ].join("\n"),
-          { variant: "destructive" },
+          {
+            variant: "destructive",
+            confirmLabel: m(msg({ context: "verb, delete the thread" })`Delete`),
+          },
         ),
       );
       if (confirmationResult._tag === "Failure") {
@@ -1278,7 +1281,10 @@ export function useThreadActions() {
               : m(msg`Delete thread "${{ title }}"?`),
             m(msg("This permanently clears conversation history for this thread.")),
           ].join("\n"),
-          { variant: "destructive" },
+          {
+            variant: "destructive",
+            confirmLabel: m(msg({ context: "verb, delete the thread" })`Delete`),
+          },
         ),
       );
       if (confirmationResult._tag === "Failure") {

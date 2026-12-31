@@ -658,7 +658,7 @@ function PullRequestBadge({
           onShowAll={onOpenList}
         />
       ) : number !== undefined && url !== undefined ? (
-        <ul className="flex flex-col gap-1">
+        <ul className={PR_PREVIEW_GRID}>
           <ThreadPullRequestMiniListItem
             number={number}
             url={url}
@@ -719,6 +719,11 @@ function ThreadLinkBadge({
 // Hover previews stay short: rendering hundreds of rows froze the page and
 // filled the screen. The full list lives in the Linked items tab.
 const LINKED_ITEMS_PREVIEW_LIMIT = 8;
+
+// Share icon, number and title columns across stack headings and individual links.
+const PR_PREVIEW_GRID = "grid min-w-0 grid-cols-[auto_auto_minmax(0,1fr)] gap-x-1.5";
+const PR_PREVIEW_SUBGRID = "col-span-full grid grid-cols-subgrid";
+const PR_PREVIEW_ROW = `${PR_PREVIEW_SUBGRID} items-center`;
 
 function LinkedItemsOverflow({
   hidden,
@@ -857,8 +862,6 @@ export function ThreadPullRequestsMiniList({
       sourceControlClients.findByChangeRequestUrl(lines[0]!.link.url)?.changeRequest ??
         sourceControlClients.get(undefined).changeRequest,
     );
-  // Interactive rows carry their own hover padding; the stack heading lines up with them.
-  const inset = onOpenPullRequest ? "px-1" : undefined;
   const row = (line: PullRequestListLine) => (
     <LinkedPullRequestMiniListItem
       key={`${line.link.host}/${line.link.repository}#${line.link.number}`}
@@ -870,21 +873,21 @@ export function ThreadPullRequestsMiniList({
   );
   return (
     <>
-      <ul className={cn("flex flex-col", onOpenPullRequest ? "gap-1" : "gap-1.5")}>
+      <ul className={cn(PR_PREVIEW_GRID, onOpenPullRequest ? "gap-y-1" : "gap-y-1.5")}>
         {shown.map((lines) =>
           lines.length < 2 ? (
             lines.map(row)
           ) : (
-            <li
-              key={lines[0]!.chainKey}
-              className={cn(
-                "rounded-md outline outline-border/60",
-                onOpenPullRequest ? "py-0.5" : "-mx-1.5 px-1.5 py-1",
-              )}
-            >
-              <div className={cn("flex min-w-0 items-center gap-2 text-muted-foreground", inset)}>
+            <li key={lines[0]!.chainKey} className={cn(PR_PREVIEW_SUBGRID, "gap-y-1")}>
+              <div
+                className={cn(
+                  PR_PREVIEW_ROW,
+                  "text-muted-foreground",
+                  onOpenPullRequest && "px-0.5",
+                )}
+              >
                 <PullRequestGlyph.stack aria-hidden className="size-3 shrink-0" />
-                <span className="shrink-0 text-foreground">
+                <span className="font-medium text-foreground">
                   <T context="noun, a stack of pull requests">Stack</T>
                 </span>
                 <span className="min-w-0 truncate">
@@ -903,9 +906,7 @@ export function ThreadPullRequestsMiniList({
                   )}`}
                 </span>
               </div>
-              <ul
-                className={cn("flex flex-col", onOpenPullRequest ? "mt-1 gap-1" : "mt-1.5 gap-1.5")}
-              >
+              <ul className={cn(PR_PREVIEW_SUBGRID, onOpenPullRequest ? "gap-y-0.5" : "gap-y-1")}>
                 {lines.map(row)}
               </ul>
             </li>
@@ -975,20 +976,23 @@ function ThreadPullRequestMiniListItem({
         aria-hidden
         className={cn("size-3 shrink-0", presentation?.toneClassName ?? "stroke-muted-foreground")}
       />
-      <span className="shrink-0 font-mono tabular-nums">#{number}</span>
+      <span className="font-mono tabular-nums whitespace-nowrap">#{number}</span>
       <span className="min-w-0 truncate text-foreground/75" dir={textDirection(title)}>
         {title}
       </span>
     </>
   );
   return (
-    <li>
+    <li className={PR_PREVIEW_SUBGRID}>
       {onOpenPullRequest ? (
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-w-0 items-center gap-2 rounded-sm px-1 py-1 hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className={cn(
+            PR_PREVIEW_ROW,
+            "rounded-sm px-0.5 py-1 hover:bg-accent focus-visible:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+          )}
           onPointerEnter={preloadPullRequestDetailPanel}
           onFocus={preloadPullRequestDetailPanel}
           onPointerDown={(event) => event.stopPropagation()}
@@ -997,7 +1001,7 @@ function ThreadPullRequestMiniListItem({
           {content}
         </a>
       ) : (
-        <div className="flex min-w-0 items-center gap-2">{content}</div>
+        <div className={PR_PREVIEW_ROW}>{content}</div>
       )}
     </li>
   );
@@ -1218,13 +1222,13 @@ function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
         <span
           role="img"
           aria-label={label}
-          className={`inline-flex items-center gap-1 text-3xs ${status.colorClass}`}
+          className={`inline-flex items-center text-xs ${status.colorClass}`}
         />
       }
       label={label}
     >
       <span
-        className={`h-1.5 w-1.5 rounded-full ${status.dotClass} ${
+        className={`h-1.5 w-1.5 rounded-full md:hidden ${status.dotClass} ${
           status.pulse ? "motion-safe:animate-status-pulse" : ""
         }`}
       />
@@ -1233,7 +1237,7 @@ function ThreadStatusLabel({ status }: { status: ThreadStatusPill }) {
   );
 }
 
-export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
+export function ThreadRowStatus({ thread }: { thread: SidebarThreadSummary }) {
   const gt = useGT();
   const m = useMessages();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);
@@ -1311,6 +1315,7 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
         prStatus || threadStatus ? "inline-flex shrink-0 items-center gap-1.5" : "contents"
       }
     >
+      {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
       {prStatus && pr ? (
         <SharedTooltipTrigger
           render={
@@ -1341,7 +1346,6 @@ export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummar
           )} #${{ number: pendingLink.number }}, status pending`}
         />
       ) : null}
-      {threadStatus ? <ThreadStatusLabel status={threadStatus} /> : null}
     </span>
   );
 }

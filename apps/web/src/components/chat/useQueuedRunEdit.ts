@@ -81,7 +81,6 @@ import {
   discardQueuedEditDraft,
   draftContextRecords,
   hydrateQueuedEditContext,
-  isQueuedFileAttachment,
   prepareQueuedEditAttachments,
   recoverQueuedMessageEdit,
   queuedRunEdits,
@@ -356,8 +355,19 @@ export function useQueuedRunEdit(input: {
     const sentText = stripAttachmentOnlyBootstrapPrompt(request.text);
     const message = serverProjection?.messages.find((message) => message.id === request.messageId);
     const context = message?.context;
-    const referenced = new Set(collectInlineContextIds(sentText));
-    const hydrated = hydrateQueuedEditContext({ threadId: activeThreadId, sentText, context });
+    // Older runs can still have inline attachment tokens. Keep their files in
+    // existingAttachments so editing the prompt cannot remove them.
+    let editableText = sentText;
+    for (const attachment of request.attachments) {
+      for (const id of attachmentContextIdsForRecord(context, attachment)) {
+        editableText = removeInlineContextReference(editableText, id).prompt;
+      }
+    }
+    const hydrated = hydrateQueuedEditContext({
+      threadId: activeThreadId,
+      sentText: editableText,
+      context,
+    });
     const run = serverProjection?.runs.find((run) => run.id === request.runId);
     const followsThreadSelection = message?.followsThreadSelection === true;
     const originalModelSelection = followsThreadSelection
@@ -386,18 +396,6 @@ export function useQueuedRunEdit(input: {
     const hydratedDraft = resume ? null : useComposerDraftStore.getState().getComposerDraft(target);
     const originalText = hydratedDraft?.prompt ?? hydrated.text;
     const originalContextRecords = draftContextRecords(hydratedDraft ?? hydrated);
-    // Only the prompt was saved. As in the composer, a file goes with its last chip; an image stays.
-    const savedChipIds = resume ? new Set(collectInlineContextIds(savedDraft?.prompt ?? "")) : null;
-    const existingAttachments =
-      savedChipIds === null
-        ? request.attachments
-        : request.attachments.filter((attachment) => {
-            if (!isQueuedFileAttachment(attachment)) return true;
-            const chips = attachmentContextIdsForRecord(context, attachment).filter((contextId) =>
-              referenced.has(contextId),
-            );
-            return chips.length === 0 || chips.some((contextId) => savedChipIds.has(contextId));
-          });
     const threadRef = { environmentId, threadId: activeThreadId };
     queuedRunEdits.begin(
       editKey,
@@ -409,7 +407,7 @@ export function useQueuedRunEdit(input: {
         followsThreadSelection,
         ...(originalModelSelection ? { originalModelSelection } : {}),
         originalAttachments: request.attachments,
-        existingAttachments,
+        existingAttachments: request.attachments,
         context,
         originalReplyContextId: hydrated.reply?.contextId,
         originalContextRecords,

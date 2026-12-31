@@ -7,7 +7,7 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages, plural, part, n } from "gt-react";
-import { ArrowRightIcon, ClockAlertIcon, PlusIcon, TriangleAlertIcon, XIcon } from "~/classicIcons";
+import { ArrowRightIcon, ClockAlertIcon, PlusIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { LegendList } from "@legendapp/list/react";
 import { type ReactNode, useRef, useState } from "react";
 

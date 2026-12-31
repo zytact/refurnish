@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
-import { CircleArrowUpIcon, TriangleAlertIcon } from "~/classicIcons";
+import { CircleArrowUpIcon, TriangleAlertIcon } from "lucide-react";
 
 import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";

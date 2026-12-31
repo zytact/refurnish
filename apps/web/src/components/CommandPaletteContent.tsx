@@ -1,10 +1,6 @@
-import { T, useGT } from "gt-react";
-import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, type RefObject, useRef } from "react";
 
-import { COPY_SHORTCUT, formatShortcutLabel } from "../keybindings";
 import { Command, CommandFooter, CommandInput, CommandPanel } from "./ui/command";
-import { Kbd, KbdGroup } from "./ui/kbd";
 
 /**
  * Keeps typing out of the composer behind the modal: a view that replaces another
@@ -40,33 +36,27 @@ function restorePendingSelection(
 
 type CommandPaletteContentProps = Omit<ComponentProps<typeof Command>, "children"> & {
   readonly children: ReactNode;
-  readonly escapeLabel?: ReactNode;
-  readonly footerActionLabel?: ReactNode;
-  readonly footerTrailing?: ReactNode;
+  /** An action for the whole palette. Without one there is no footer. */
+  readonly footer?: ReactNode;
   readonly inputAccessory?: ReactNode;
   readonly inputProps: ComponentProps<typeof CommandInput>;
   readonly pendingSelectionRef?: RefObject<PendingInputSelection | null>;
   readonly panelSize?: "list" | "tall-list" | "fill";
-  readonly showBackHint?: boolean;
-  readonly showCopyThreadHint?: boolean;
+
   readonly testId?: string;
 };
 
 export function CommandPaletteContent({
   children,
-  escapeLabel,
-  footerActionLabel,
-  footerTrailing,
+  footer,
   inputAccessory,
   inputProps,
   pendingSelectionRef,
   panelSize = "list",
-  showBackHint,
-  showCopyThreadHint,
+
   testId,
   ...commandProps
 }: CommandPaletteContentProps) {
-  const gt = useGT();
   const inputDisabled = Boolean(inputProps.disabled);
   const mountedInputRef = useRef<HTMLInputElement | null>(null);
   return (
@@ -97,47 +87,7 @@ export function CommandPaletteContent({
         >
           {children}
         </CommandPanel>
-        <CommandFooter className="max-sm:flex-col max-sm:items-start">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-            <KbdGroup>
-              <Kbd>
-                <ArrowUpIcon />
-              </Kbd>
-              <Kbd>
-                <ArrowDownIcon />
-              </Kbd>
-              <span>
-                <T>Navigate</T>
-              </span>
-            </KbdGroup>
-            {footerActionLabel !== undefined ? (
-              <KbdGroup>
-                <Kbd>Enter</Kbd>
-                <span>{footerActionLabel}</span>
-              </KbdGroup>
-            ) : null}
-            {showCopyThreadHint ? (
-              // Wraps on narrow screens, so the footer would change height between rows.
-              <KbdGroup className="max-sm:hidden">
-                <Kbd>{formatShortcutLabel(COPY_SHORTCUT)}</Kbd>
-                <span>{gt`Copy thread`}</span>
-              </KbdGroup>
-            ) : null}
-            {showBackHint ? (
-              <KbdGroup>
-                <Kbd>Backspace</Kbd>
-                <span>
-                  <T>Back</T>
-                </span>
-              </KbdGroup>
-            ) : null}
-            <KbdGroup>
-              <Kbd>Esc</Kbd>
-              <span>{escapeLabel ?? <T>Close</T>}</span>
-            </KbdGroup>
-          </div>
-          {footerTrailing}
-        </CommandFooter>
+        {footer ? <CommandFooter className="justify-end">{footer}</CommandFooter> : null}
       </Command>
     </div>
   );

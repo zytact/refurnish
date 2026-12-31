@@ -1,10 +1,11 @@
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
-import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { useAtomValue } from "@effect/atom-react";
-import { use } from "react";
+import { use, useLayoutEffect, useRef } from "react";
 import { T, useGT, useMessages } from "gt-react";
 
+import { observeResize } from "../lib/observeResize";
 import { shortcutLabelForCommand } from "../keybindings";
 import { useManagedPolicy } from "../state/managedPolicy";
 import {
@@ -16,7 +17,7 @@ import { primaryServerKeybindingsAtom } from "../state/server";
 import { HiddenThreadContext } from "./chat/backgroundThread";
 import { ComposerControl } from "./chat/ComposerControl";
 import { ComposerPermissionsSection } from "./chat/ComposerFooterControls";
-import { useComposerMenuProps } from "./chat/composerEventScope";
+import { focusRequestedPermission, useComposerMenuProps } from "./chat/composerEventScope";
 import { useComposerMenuState } from "./chat/useComposerMenuState";
 import {
   resolveCompatibleRuntimeMode,
@@ -31,7 +32,7 @@ export function ComposerContextPermissions(props: {
   environmentId: EnvironmentId | null;
   runtimeMode: RuntimeMode;
   supportedRuntimeModes: ReadonlyArray<RuntimeMode> | undefined;
-  /** The one provider this draft sends to and its folder; undefined for a multi-model send. */
+  /** The one provider this composer sends to and its folder; undefined for a multi-model send. */
   instanceId: ProviderInstanceId | undefined;
   cwd: string | null;
   onRuntimeModeChange: (mode: RuntimeMode) => void;
@@ -54,16 +55,38 @@ export function ComposerContextPermissions(props: {
     useProviderRuntimeModeLimits(limitsFor),
   );
   const composerMenuProps = useComposerMenuProps();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // The context strip and model controls live in separate parts of the composer.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the permissions button so the footer reserves its rendered width.
+  useLayoutEffect(() => {
+    const trigger = triggerRef.current;
+    const shell = trigger?.closest<HTMLElement>('[data-slot="composer-shell"]');
+    if (!trigger || !shell) return;
+    const stop = observeResize(trigger, ([entry]) => {
+      const width = entry?.borderBoxSize[0]?.inlineSize;
+      if (width) shell.style.setProperty("--tray-access-width", `${width}px`);
+    });
+    return () => {
+      stop();
+      shell.style.removeProperty("--tray-access-width");
+    };
+  }, []);
   const [open, setOpen] = useComposerMenuState(use(HiddenThreadContext));
   const { icon: Icon } = runtimeModeConfig[mode];
   const label = messages(runtimeModeConfig[mode].label);
   return (
-    <Menu open={open} onOpenChange={setOpen}>
+    <Menu
+      open={open}
+      onOpenChange={setOpen}
+      onOpenChangeComplete={(shown) => focusRequestedPermission(shown, triggerRef.current)}
+    >
       <SharedTooltipTrigger
         render={
           <MenuTrigger
             render={
               <ComposerControl
+                ref={triggerRef}
+                data-composer-shortcut="composer.mode"
                 size="xs"
                 className="ms-auto min-w-0 shrink-0"
                 aria-label={gt`Permissions: ${{ label }}`}

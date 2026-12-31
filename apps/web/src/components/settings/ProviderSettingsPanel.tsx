@@ -102,7 +102,6 @@ import { useRelativeTimeState } from "../../hooks/useRelativeTimeState";
 import { ProviderUpdatesAction, UncheckedProvidersNote } from "../ProviderUpdatesAction";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 import { Button } from "../ui/button";
-import { ScrollArea } from "../ui/scroll-area";
 import {
   Empty,
   EmptyContent,
@@ -118,6 +117,7 @@ import { useManagedPolicy } from "~/state/managedPolicy";
 import { ExpandableText } from "./ExpandableText";
 import { IntervalSecondsField } from "./IntervalSecondsField";
 import { ProviderInstanceDetail } from "./ProviderInstanceDetail";
+import type { ProjectOverrideControl } from "./ProviderInstanceParts";
 import { ProviderInstanceRow } from "./ProviderInstanceRow";
 import { useSecretSources } from "./SecretSourceInput";
 import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
@@ -256,7 +256,7 @@ export function ProviderSettingsPanel({
   projectIds,
 }: {
   readonly environmentId: EnvironmentId;
-  /** The open provider, or undefined for the first one. */
+  /** The provider open as its own step, or undefined for the list. */
   readonly instanceId: ProviderInstanceId | undefined;
   readonly projectIds: readonly ProjectId[];
 }) {
@@ -268,10 +268,15 @@ export function ProviderSettingsPanel({
   const openInstance = (next: ProviderInstanceId | null) => {
     // A save can finish after the user left for another page.
     if (router.state.location.pathname !== "/settings/providers") return;
+    if (next === null && router.state.location.state.settingsFromList) {
+      router.history.back();
+      return;
+    }
     void navigate({
       search: (previous) => ({ ...previous, instanceId: next ?? undefined }),
-      replace: true,
-      resetScroll: false,
+      hash: "",
+      replace: next === null,
+      state: { settingsFromList: true },
     });
   };
   return (
@@ -347,7 +352,7 @@ export function EnvironmentProviderSettings({
 }: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
-  /** The open provider, or undefined for the first one. */
+  /** The provider open as its own step, or undefined for the list. */
   readonly openInstanceId?: ProviderInstanceId | undefined;
   readonly onOpenInstance: (instanceId: ProviderInstanceId | null) => void;
   readonly projectIds?: readonly ProjectId[];
@@ -527,9 +532,7 @@ export function EnvironmentProviderSettings({
 
   const rows = deriveProviderInstanceRows(settings, serverProviders, openInstanceId);
   // A provider that was asked for but is gone is not swapped for another account.
-  const openRow = rows.find(
-    (row) => openInstanceId === undefined || row.instanceId === openInstanceId,
-  );
+  const openRow = rows.find((row) => row.instanceId === openInstanceId);
 
   const updateInstance = useStableCallback(
     async (
@@ -653,27 +656,48 @@ export function EnvironmentProviderSettings({
       supportsProjectProviderOverrides,
     );
 
-  const renderRow = (row: ProviderInstanceRowModel) => {
+  const projectOverrideOf = (row: ProviderInstanceRowModel): ProjectOverrideControl | undefined => {
     const enablement = enablementOf(row);
+    if (!enablement.projectScoped) return undefined;
+    const denied = enablement.projectDenial !== undefined;
+    return {
+      overridden: enablement.overridden,
+      mixed: enablement.mixed,
+      effectiveEnabled: enablement.enabled,
+      disabled:
+        denied ||
+        !canWriteProviderOverride(
+          session.hasError ? null : session.data,
+          settings,
+          projectIds,
+          row.instanceId,
+        ),
+      denial: denied
+        ? gt`This environment does not support this setting. Update T3 Code on it.`
+        : undefined,
+      onChange: (next) => writeProjectOverride(row.instanceId, next),
+      onReset: () => writeProjectOverride(row.instanceId, undefined),
+    };
+  };
+
+  const renderRow = (row: ProviderInstanceRowModel) => {
+    const instance = row.explicitInstance ?? { driver: row.driver };
     return (
       <ProviderInstanceRow
         key={row.instanceId}
-        instance={row.explicitInstance ?? { driver: row.driver }}
+        environmentId={environmentId}
+        instance={instance}
         provider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
-        projectOverride={
-          enablement.projectScoped
-            ? { effectiveEnabled: enablement.enabled, mixed: enablement.mixed }
-            : undefined
-        }
+        projectOverride={projectOverrideOf(row)}
         isUpdateDispatching={updatingProviderInstanceIds.has(row.instanceId)}
-        selected={row.instanceId === openRow?.instanceId}
-        onSelect={() => onOpenInstance(row.instanceId)}
+        readOnly={readOnly}
+        onOpen={() => onOpenInstance(row.instanceId)}
+        onUpdate={async (next) => (await updateInstance(row.instanceId, instance, next)).saved}
       />
     );
   };
 
   const renderOpenProvider = (row: ProviderInstanceRowModel) => {
-    const enablement = enablementOf(row);
     return (
       <ProviderInstanceEntry
         key={row.instanceId}
@@ -687,20 +711,7 @@ export function EnvironmentProviderSettings({
         canWriteSettings={canWriteSettings}
         liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
         isUpdateDispatching={updatingProviderInstanceIds.has(row.instanceId)}
-        showProjectOverride={enablement.projectScoped}
-        projectOverridden={enablement.overridden}
-        projectOverrideMixed={enablement.mixed}
-        projectOverrideEffectiveEnabled={enablement.enabled}
-        projectOverrideDenied={enablement.projectDenial !== undefined}
-        projectOverrideDisabled={
-          enablement.projectDenial !== undefined ||
-          !canWriteProviderOverride(
-            session.hasError ? null : session.data,
-            settings,
-            projectIds,
-            row.instanceId,
-          )
-        }
+        projectOverride={projectOverrideOf(row)}
         modelPreferences={modelSettings.providerModelPreferences?.[row.instanceId]}
         favorites={favorites}
         actions={actions}
@@ -719,6 +730,23 @@ export function EnvironmentProviderSettings({
       </AlertDescription>
     </Alert>
   ) : null;
+
+  if (openInstanceId !== undefined) {
+    return (
+      <>
+        {readOnlyNotice}
+        {openRow ? (
+          <div data-provider-detail className="space-y-6">
+            {renderOpenProvider(openRow)}
+          </div>
+        ) : (
+          <p className="px-3 py-6 text-sm text-muted-foreground sm:px-4">
+            {gt`This provider is no longer available on this device.`}
+          </p>
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -749,56 +777,28 @@ export function EnvironmentProviderSettings({
               label={gt`Refresh provider status`}
             />
             <ProviderUpdatesAction />
-            {canAddProvider ? (
-              <Button size="xs" variant="outline" onClick={openAddDialog}>
-                <PlusIcon />
-                <T>Add provider</T>
-              </Button>
-            ) : null}
           </div>
         }
       >
-        <SettingsGroup
-          divided={false}
-          className="overflow-hidden @min-[48rem]/providers:grid @min-[48rem]/providers:h-[min(48rem,calc(100dvh-16.5rem))] @min-[48rem]/providers:min-h-[28rem] @min-[48rem]/providers:grid-cols-[15rem_minmax(0,1fr)]"
-        >
-          {rows.length > 0 ? (
-            <div className="min-h-0 border-b border-border/60 @min-[48rem]/providers:border-r @min-[48rem]/providers:border-b-0">
-              <ScrollArea
-                scrollFade
-                chainVerticalScroll
-                hideScrollbars
-                persistentHorizontalScrollbar
-                radius="none"
-              >
-                <nav
-                  aria-label={gt`Providers`}
-                  className="flex w-max gap-0.5 p-1.5 @min-[48rem]/providers:w-full @min-[48rem]/providers:contain-inline-size @min-[48rem]/providers:flex-col"
-                >
-                  {rows.map(renderRow)}
-                </nav>
-              </ScrollArea>
-            </div>
-          ) : null}
-          <div data-provider-detail className="min-w-0 @min-[48rem]/providers:min-h-0">
-            {openRow ? (
-              <ScrollArea
-                key={openRow.instanceId}
-                scrollFade
-                chainVerticalScroll
-                className="@min-[48rem]/providers:h-full"
-              >
-                <div className="space-y-6 py-4">{renderOpenProvider(openRow)}</div>
-              </ScrollArea>
-            ) : (
+        <SettingsGroup divided={false} className="overflow-hidden">
+          <div data-settings-divided="">
+            {rows.length === 0 ? (
               <p className="px-3 py-6 text-sm text-muted-foreground sm:px-4">
-                {rows.length > 0 ? (
-                  gt`This provider is no longer available on this device.`
-                ) : (
-                  <T>No providers yet. Add one to start working with an agent.</T>
-                )}
+                <T>No providers yet. Add one to start working with an agent.</T>
               </p>
+            ) : (
+              rows.map(renderRow)
             )}
+            {canAddProvider ? (
+              <button
+                type="button"
+                className="flex w-full cursor-pointer items-center gap-3 px-3 py-3 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/25 hover:text-foreground focus-visible:bg-muted/25 focus-visible:text-foreground sm:px-4"
+                onClick={openAddDialog}
+              >
+                <PlusIcon className="size-4 shrink-0" />
+                <T>Add provider</T>
+              </button>
+            ) : null}
           </div>
         </SettingsGroup>
       </SettingsSection>
@@ -967,12 +967,7 @@ function ProviderInstanceEntry({
   canWriteSettings,
   liveProvider,
   isUpdateDispatching,
-  showProjectOverride,
-  projectOverridden,
-  projectOverrideMixed,
-  projectOverrideEffectiveEnabled,
-  projectOverrideDenied,
-  projectOverrideDisabled,
+  projectOverride,
   modelPreferences,
   favorites,
   actions,
@@ -987,12 +982,7 @@ function ProviderInstanceEntry({
   readonly canWriteSettings: boolean;
   readonly liveProvider: ServerProvider | undefined;
   readonly isUpdateDispatching: boolean;
-  readonly showProjectOverride: boolean;
-  readonly projectOverridden: boolean;
-  readonly projectOverrideMixed: boolean;
-  readonly projectOverrideEffectiveEnabled: boolean;
-  readonly projectOverrideDenied: boolean;
-  readonly projectOverrideDisabled: boolean;
+  readonly projectOverride: ProjectOverrideControl | undefined;
   readonly modelPreferences:
     | { readonly hiddenModels: ReadonlyArray<string>; readonly modelOrder: ReadonlyArray<string> }
     | undefined;
@@ -1017,19 +1007,6 @@ function ProviderInstanceEntry({
   const favoriteModels = Arr.filterMap(favorites, (favorite) =>
     favorite.provider === instanceId ? Result.succeed(favorite.model) : Result.failVoid,
   );
-  const projectOverride = showProjectOverride
-    ? {
-        overridden: projectOverridden,
-        mixed: projectOverrideMixed,
-        effectiveEnabled: projectOverrideEffectiveEnabled,
-        disabled: projectOverrideDisabled,
-        denial: projectOverrideDenied
-          ? gt`This environment does not support this setting. Update T3 Code on it.`
-          : undefined,
-        onChange: (next: boolean) => actions.writeProjectOverride(instanceId, next),
-        onReset: () => actions.writeProjectOverride(instanceId, undefined),
-      }
-    : undefined;
   const readInstance = useStableCallback(() => instance);
   const lastSave = useRef<Promise<ProviderInstanceConfig | undefined> | null>(null);
   // One save at a time, each on top of the one before: a save replaces the whole instance.

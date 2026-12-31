@@ -27,7 +27,7 @@ export function firstTextLine(text: string | null | undefined): string | null {
  * What a thread waits on the user for, in the words of the request itself: the secret's label,
  * the command or change to approve, or the question. Null when the loaded detail holds none.
  */
-export function pendingAskText(
+function pendingAskText(
   projection: Pick<ThreadStructure, "runtimeRequests" | "turnItems"> | null,
 ): string | null {
   if (projection === null) return null;

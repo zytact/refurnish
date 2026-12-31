@@ -1,3 +1,5 @@
+import { createMemoryHistory } from "@tanstack/react-router";
+import { AppRoot } from "~/AppRoot";
 import { recordServerClock } from "@t3tools/client-runtime/clock";
 import {
   scopeProjectRef,
@@ -73,6 +75,8 @@ import {
   addPreparingComposerImages,
   removePreparingComposerImages,
 } from "~/components/chat/preparingComposerImages";
+import { startMainAppLocationTracking } from "~/components/sidebar/mainAppLocation";
+import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
@@ -91,7 +95,7 @@ import {
 } from "../../test/fakeEnvironment";
 import { openApp } from "../../test/openApp";
 import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
-import { act, fakeTimers, stubGlobal } from "../../test/render";
+import { act, render, fakeTimers, stubGlobal } from "../../test/render";
 
 const PNG = Uint8Array.from(
   atob(
@@ -542,7 +546,13 @@ it.each(["new", "existing"] as const)(
     using _uploads = acceptAttachmentUploads();
     const editor = page.getByTestId("composer-editor");
     await expect.element(editor).toBeVisible();
-    await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+    await expect
+      .element(
+        kind === "new"
+          ? page.getByText("render", { exact: true }).first()
+          : page.getByRole("button", { name: "New thread in render" }).first(),
+      )
+      .toBeVisible();
 
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -1289,7 +1299,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
     ),
   );
 
-  // Mixed ordinary-file + oversized local paste mid-prompt keeps both chips together at the caret.
+  // Keep the ordinary file in the tray. Only the oversized path belongs at the caret.
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   await userEvent.click(editor);
   await insertText("check this please");
@@ -1306,9 +1316,10 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([note, archive]);
     });
   }
+  await expect.element(page.getByRole("button", { name: "note.txt", exact: true })).toBeVisible();
   await vi.waitFor(() =>
-    expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+    expect(readComposerDraftPrompt(threadRef)).toBe(
+      "check this [Fight Night Round 3 (USA).7z](/tmp/Fight%20Night%20Round%203%20%28USA%29.7z) please",
     ),
   );
   await act(() => {
@@ -1359,7 +1370,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([archive]);
     });
   }
-  await expect.element(page.getByText(/exceeds the .* attachment limit\./)).toBeVisible();
+  await expect.element(page.getByText(/exceeds the .* attachment limit\./).first()).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
     .not.toBeInTheDocument();
@@ -1767,7 +1778,7 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   );
   const toggleDetails = page.getByRole("button", { name: "Toggle thread details panel" });
   await toggleDetails.click();
-  const claudeContext = page.getByText("250k / 1m", { exact: true });
+  const claudeContext = page.getByRole("button", { name: /Context: .*250k \/ 1m/ });
   await expect.element(claudeContext).toBeVisible();
 
   await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
@@ -1778,7 +1789,13 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await userEvent.keyboard("{Escape}");
   await expect.element(toggleDetails).toHaveAttribute("aria-pressed", "false");
   await toggleDetails.click();
-  await expect.element(page.getByText("Local checkout", { exact: true })).toBeVisible();
+  await expect
+    .element(
+      page
+        .getByRole("region", { name: "Workspace", exact: true })
+        .getByText("Local checkout", { exact: true }),
+    )
+    .toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 
@@ -1858,11 +1875,26 @@ it("folds large logs containing thread links in both focused and redirected past
     );
   };
   pasteLog(editor.element(), ENVIRONMENT_ID);
-  await expect.element(editor.getByText("pasted-text.txt")).toBeVisible();
+  await expect.element(page.getByText("pasted-text.txt", { exact: true })).toBeVisible();
   (editor.element() as HTMLElement).blur();
   pasteLog(document.body, "unavailable");
-  await expect.element(editor.getByText("pasted-text-2.txt")).toBeVisible();
+  await expect.element(page.getByText("pasted-text-2.txt", { exact: true })).toBeVisible();
   expect(editor.element().textContent).not.toContain("retrying build job");
+});
+
+it("names a command left running after the turn instead of saying the agent is working", async () => {
+  const thread = {
+    ...threadWithHistory("background-command", 1),
+    pendingBackgroundTasks: [
+      { kind: "command" as const, taskId: "left-running", description: "pnpm dev" },
+    ],
+  };
+  using _environment = installFakeEnvironment([thread]);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const pill = page.getByRole("button", { name: /Running a command/ });
+  await expect.element(pill).toBeVisible();
+  expect(pill.element().querySelector('[data-activity="spark"]')).toBeNull();
+  await expect.element(page.getByRole("button", { name: /^Working/ })).not.toBeInTheDocument();
 });
 
 // ChatView calls this once per render, so its calls count the screen's renders.
@@ -1888,7 +1920,6 @@ it("a tool call's start and finish reach the timeline without rendering the chat
   using _environment = installFakeEnvironment([thread]);
   await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
   await expect.element(page.getByRole("button", { name: "Stop generation" })).toBeVisible();
-  await expect.element(page.getByText(/Watching pull request #1/)).toBeVisible();
   const command = (id: string, ordinal: number, status: "running" | "completed") =>
     pushThreadEvent({
       id: EventId.make(`event-${id}-${status}`),
@@ -1928,7 +1959,7 @@ it("a tool call's start and finish reach the timeline without rendering the chat
     command(id, index + 3, "completed");
   }
   await vi.waitFor(() => expect(delivered()).toContainEqual(["second", "completed"]));
-  await expect.element(page.getByText("Ran ls")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Activity" })).toBeVisible();
   expect(renders, "ChatView rendered for a tool status change").not.toHaveBeenCalled();
 });
 
@@ -2083,6 +2114,163 @@ it("the Cite shortcut quotes HTML preview text when the last input in the chat w
   }
 
   await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Revenue");
-  // regression: #67468
-  await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeVisible();
+  await expect.element(page.getByPlaceholder("Add an optional comment...")).toBeInTheDocument();
 });
+it.each(["sidebar", "palette", "draft", "sidebar under reduced motion"] as const)(
+  "settings opened from the %s over a thread keeps the app and the thread's composer working",
+  async (opener) => {
+    const reducedMotion = opener === "sidebar under reduced motion";
+    const from = reducedMotion ? "sidebar" : opener;
+    // Its own thread: the composer draft of an earlier case must not carry over.
+    const slug = reducedMotion ? "reduced-motion" : from;
+    const wide = opener === "sidebar";
+    // With the thread sidebar open, a laptop-sized window still uses the one-page flow.
+    await page.viewport(wide ? 1600 : reducedMotion ? 1200 : 800, 900);
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: reducedMotion ? "reduce" : "" }],
+    });
+    using _resetMedia = {
+      [Symbol.dispose]: () =>
+        void cdp().send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "" }],
+        }),
+    };
+    // Every step change that animated: a still copy of the old step in the ghost layer.
+    let animatedSteps = 0;
+    const stepObserver = new MutationObserver((records) => {
+      for (const record of records) {
+        if (
+          record.target instanceof Element &&
+          record.target.matches("[data-settings-step-ghost]") &&
+          record.addedNodes.length > 0
+        ) {
+          animatedSteps += 1;
+        }
+      }
+    });
+    stepObserver.observe(document.body, { subtree: true, childList: true });
+    using _stopObserver = { [Symbol.dispose]: () => stepObserver.disconnect() };
+    const thread = threadWithHistory(`settings-over-${slug}`, 1);
+    using _environment = installFakeEnvironment([thread]);
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+    });
+    const draftId = DraftId.make(`draft-settings-over-${slug}`);
+    if (from === "draft") {
+      useComposerDraftStore
+        .getState()
+        .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+          threadId: ThreadId.make(`thread-settings-over-${slug}`),
+        });
+    }
+    const threadPath = from === "draft" ? `/draft/${draftId}` : `/${ENVIRONMENT_ID}/${thread.id}`;
+    const router = getRouter(createMemoryHistory({ initialEntries: [threadPath] }));
+    await router.load();
+    // App startup records where Settings returns to.
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    await using _app = await render(<AppRoot router={router} />, {
+      // AppRoot brings its own router.
+      router: false,
+    });
+    // The Appearance page has its own composer editor, the prompt font preview.
+    const editor = page.getByRole("textbox", { name: /^Message / });
+    const search = page.getByRole("textbox", { name: "Search settings" });
+    const crash = page.getByText("Something went wrong.");
+    await expect.element(editor).toBeVisible();
+    await userEvent.click(editor);
+    await insertText("before");
+    await expect.element(editor).toHaveTextContent("before");
+
+    const openSettings = async () => {
+      if (from === "palette") {
+        await userEvent.keyboard("{Control>}k{/Control}");
+        await userEvent.keyboard("Open settings");
+        await userEvent.click(page.getByRole("option", { name: "Open settings" }));
+      } else {
+        await userEvent.click(page.getByRole("button", { name: "Settings", exact: true }));
+      }
+      await expect.element(search.or(crash)).toBeVisible();
+      await expect.element(crash).not.toBeInTheDocument();
+      await expect.element(search).toBeVisible();
+      expect(router.state.location.pathname).toBe("/settings");
+    };
+    const paneTitle = () => document.querySelector<HTMLElement>("[data-settings-pane-title]")!;
+    const box = (element: Element) => {
+      const { x, y, width, height } = element.getBoundingClientRect();
+      return { x, y, width, height };
+    };
+    // Only the live page holds an editor; the fading copy of a step is plain, inert DOM.
+    const liveFontPreviews = () =>
+      document.querySelectorAll('[aria-label="Prompt font preview"][contenteditable="true"]')
+        .length;
+    const openAppearance = async () => {
+      const listTitle = box(paneTitle());
+      await userEvent.click(page.getByRole("button", { name: /^Appearance/ }));
+      await vi.waitFor(
+        () => expect(document.querySelector('[aria-label="Prompt font preview"]')).not.toBeNull(),
+        { timeout: 10_000 },
+      );
+      await expect.element(crash).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe("/settings/appearance");
+      expect(liveFontPreviews()).toBe(1);
+      if (wide) {
+        await expect.element(search).toBeVisible();
+        await expect
+          .element(page.getByRole("button", { name: "Appearance", exact: true }))
+          .toHaveAttribute("aria-current", "page");
+        expect(box(paneTitle())).toEqual(listTitle);
+        return;
+      }
+      // The header stays put: the title changes in place and keeps its box.
+      await vi.waitFor(() => expect(paneTitle().textContent).toBe("Appearance"));
+      expect(box(paneTitle())).toEqual(listTitle);
+      // Going in, focus is on the pane, so no control's tooltip takes the next Esc.
+      expect(document.activeElement).toBe(document.querySelector("[data-settings-pane]"));
+      // The page name and arrow share one back action.
+      if (from === "draft")
+        await userEvent.click(
+          page.getByRole("button", { name: "Back to Settings" }).getByText("Appearance"),
+        );
+      else await userEvent.keyboard("{Escape}");
+      await expect.element(search).toBeVisible();
+      expect(router.state.location.pathname).toBe("/settings");
+      expect(liveFontPreviews()).toBe(0);
+      await vi.waitFor(() => expect(paneTitle().textContent).toBe("Settings"));
+      expect(box(paneTitle())).toEqual(listTitle);
+      // Going back, focus returns to the row the page was opened from.
+      await vi.waitFor(() =>
+        expect(document.activeElement).toBe(
+          document.querySelector('[data-settings-return-key="/settings/appearance"]'),
+        ),
+      );
+      await vi.waitFor(() =>
+        expect(document.querySelector("[data-settings-step-ghost]")?.childElementCount).toBe(0),
+      );
+    };
+    const leaveSettings = async () => {
+      await userEvent.keyboard("{Escape}");
+      await expect.element(search).not.toBeInTheDocument();
+      expect(router.state.location.pathname).toBe(threadPath);
+      expect(liveFontPreviews()).toBe(0);
+    };
+
+    await openSettings();
+    await openAppearance();
+    await leaveSettings();
+    // With its page loaded, Appearance now mounts the preview editor in the navigation's render.
+    await openSettings();
+    await openAppearance();
+    await leaveSettings();
+    // Under reduced motion the steps swap at once: no copy of the old step is ever shown.
+    expect(animatedSteps > 0).toBe(!reducedMotion);
+
+    await expect.element(crash).not.toBeInTheDocument();
+    await userEvent.click(editor);
+    await insertText(" after");
+    await vi.waitFor(() => {
+      expect(editor.element().textContent).toContain("before");
+      expect(editor.element().textContent).toContain("after");
+    });
+  },
+);

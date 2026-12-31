@@ -3,7 +3,7 @@ import { formatDuration } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import * as Schema from "effect/Schema";
-import { TriangleAlertIcon } from "~/classicIcons";
+import { TriangleAlertIcon } from "lucide-react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useNowMinute } from "../../hooks/useNowMinute";

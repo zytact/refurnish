@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
-import { ChevronDownIcon } from "~/classicIcons";
+import { ChevronDownIcon } from "lucide-react";
 import { cn } from "../../lib/utils";
 
 const tones = {
@@ -42,7 +42,7 @@ export function CollapsibleSectionHeader({
         />
       )}
       {accessory}
-      {expanded !== undefined ? (
+      {expanded !== undefined && !plain ? (
         <ChevronDownIcon
           aria-hidden
           className={cn("size-3 shrink-0 transition-transform", !expanded && "-rotate-90")}

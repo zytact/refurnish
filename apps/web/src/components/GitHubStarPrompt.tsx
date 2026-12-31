@@ -19,7 +19,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import * as Schema from "effect/Schema";
 import { type M, getMessages, msg } from "gt-react";
-import { StarIcon } from "~/classicIcons";
+import { StarIcon } from "lucide-react";
 
 import { environmentCatalog } from "../connection/catalog";
 import {

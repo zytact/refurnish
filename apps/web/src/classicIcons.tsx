@@ -121,7 +121,8 @@ import {
 
 import { forwardRef, type ReactNode } from "react";
 import type { LucideIcon, LucideProps } from "lucide-react";
-export { createLucideIcon, type LucideIcon, type LucideProps } from "lucide-react";
+// oxlint-disable-next-line eslint/no-restricted-imports -- Upstream imports resolve here, so every Lucide name needs a fallback.
+export * from "lucide-react";
 
 // Keep existing button sizing, title attributes, focus targets and theme selectors.
 // Pierre draws each size separately. Only pass supported drawing sizes to its lookup.
@@ -1294,6 +1295,7 @@ export {
   ArrowUpRight as ArrowUpRightIcon,
   Bot as BotIcon,
   Check as CheckIcon,
+  Code2Icon as CodeXmlIcon,
   ChevronDown as ChevronDownIcon,
   ChevronLeft as ChevronLeftIcon,
   ChevronRight as ChevronRightIcon,

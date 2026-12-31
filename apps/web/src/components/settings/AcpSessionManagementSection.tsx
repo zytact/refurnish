@@ -224,7 +224,10 @@ function InstanceSessionManagement(
     if (deletingId !== null || session.importedThreadId !== null) return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
       gt`Permanently delete native ACP session "${{ session: session.title ?? session.sessionId }}"?`,
-      { variant: "destructive" },
+      {
+        variant: "destructive",
+        confirmLabel: gt({ context: "verb, deletes a session" })`Delete`,
+      },
     );
     if (
       generation !== projectGeneration.current ||
@@ -423,7 +426,7 @@ function InstanceSessionManagement(
         {canList && (sessions.length > 0 || nextCursor !== null) ? (
           <>
             {sessions.length > 0 ? (
-              <div className="divide-y divide-border/60 border-y border-border/60">
+              <div className="divide-y divide-(--calm-page-line) border-y border-(--calm-page-line)">
                 {sessions.map((session) => (
                   <div
                     key={session.sessionId}
@@ -494,7 +497,7 @@ function InstanceSessionManagement(
       </SettingsRow>
 
       {canConfigureProviders ? (
-        <div className="grid gap-3 border-t border-border/60 px-3 py-3 sm:px-4">
+        <div className="grid gap-3 border-t border-(--calm-page-line) px-3 py-3 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs font-medium text-foreground">
@@ -552,7 +555,7 @@ function InstanceSessionManagement(
           ) : null}
 
           {providers.length > 0 ? (
-            <div className="divide-y divide-border/60 border-y border-border/60">
+            <div className="divide-y divide-(--calm-page-line) border-y border-(--calm-page-line)">
               {providers.map((provider) => {
                 const draft = providerDrafts[provider.providerId] ?? {
                   apiType: provider.current?.apiType ?? provider.supported[0] ?? "",

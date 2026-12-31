@@ -22,7 +22,7 @@ import {
   SquareDashedIcon,
   TerminalIcon,
   TypeIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,

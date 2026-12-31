@@ -14,10 +14,10 @@ import { msg, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
   ChevronLeftIcon,
+  Clock3Icon,
+  CornerUpRightIcon,
   Minimize2Icon,
   PlayIcon,
-  CornerUpRightIcon,
-  ListPlusIcon,
 } from "lucide-react";
 import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -110,7 +110,7 @@ const STOP_PENDING_MAX_MS = 10_000;
 const STOP_LANDED_CLICK_GUARD_MS = 500;
 
 const messageActionPillClassName =
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-foreground font-medium text-base text-background outline-none hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-background/70 disabled:pointer-events-none disabled:opacity-40 sm:text-sm";
 
 const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
@@ -375,14 +375,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       clear();
     };
   });
-  const isQueuing =
-    !isEditingQueuedMessage &&
-    resolveComposerDispatchMode({
-      running: isRunning,
-      activeTurnDefault: followUpBehavior,
-      canSteer,
-      alternateModifier: pointer ?? keyboard,
-    }) === "queue";
+  const dispatchMode = resolveComposerDispatchMode({
+    running: isRunning,
+    activeTurnDefault: followUpBehavior,
+    canSteer,
+    alternateModifier: pointer ?? keyboard,
+  });
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isSendDisabled = !canOperateThread || sendDisabledReason !== null;
   const stageBackdropVariant = useSidebarStageBackdropVariant(environmentIdentificationMode);
@@ -436,35 +434,37 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             </Button>
           )
         ) : null}
-        {children}
-        <button
-          type="submit"
-          className={cn(messageActionPillClassName, "h-8 sm:h-7", compact ? "px-3" : "px-4")}
-          {...pointerFocusProps}
-          onClick={(event) => {
-            if (stopPhase === "landed") event.preventDefault();
-          }}
-          disabled={
-            !canOperateThread ||
-            isEnvironmentUnavailable ||
-            isSendDisabled ||
-            pendingAction.isResponding ||
-            (!voiceInputActive &&
-              (pendingAction.isLastQuestion
-                ? !pendingAction.isComplete
-                : !pendingAction.canAdvance))
-          }
-        >
-          {formatPendingPrimaryActionLabel(
-            {
-              compact,
-              isLastQuestion: pendingAction.isLastQuestion,
-              isResponding: pendingAction.isResponding,
-              questionIndex: pendingAction.questionIndex,
-            },
-            m,
-          )}
-        </button>
+        <div data-composer-answer-actions="" className="contents">
+          {children}
+          <button
+            type="submit"
+            className={cn(messageActionPillClassName, "h-8 sm:h-7", compact ? "px-3" : "px-4")}
+            {...pointerFocusProps}
+            onClick={(event) => {
+              if (stopPhase === "landed") event.preventDefault();
+            }}
+            disabled={
+              !canOperateThread ||
+              isEnvironmentUnavailable ||
+              isSendDisabled ||
+              pendingAction.isResponding ||
+              (!voiceInputActive &&
+                (pendingAction.isLastQuestion
+                  ? !pendingAction.isComplete
+                  : !pendingAction.canAdvance))
+            }
+          >
+            {formatPendingPrimaryActionLabel(
+              {
+                compact,
+                isLastQuestion: pendingAction.isLastQuestion,
+                isResponding: pendingAction.isResponding,
+                questionIndex: pendingAction.questionIndex,
+              },
+              m,
+            )}
+          </button>
+        </div>
         {canInterrupt || stopPhase === "pending" || stopPhase === "timedOut"
           ? renderStopGenerationButton(true)
           : null}
@@ -500,11 +500,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       ? gt`Update queued message`
       : compactsBeforeSend
         ? gt`Compact and send`
-        : isQueuing
-          ? gt`Queue message`
-          : isRunning
+        : dispatchMode === "queue"
+          ? gt`Send up next`
+          : dispatchMode === "steer"
             ? gt`Steer message`
-            : gt`Submit message`;
+            : gt`Send message`;
   const submitStatus = isEnvironmentUnavailable
     ? gt`Environment disconnected`
     : isSendHeld
@@ -521,11 +521,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const dispatchTooltip =
     alternateAction === "queue"
       ? alternateShortcutLabel
-        ? gt`Click to steer, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to queue`
-        : gt`Click to steer, ${{ modifier }}-click to queue`
+        ? gt`Click to send now, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to send up next`
+        : gt`Click to send now, ${{ modifier }}-click to send up next`
       : alternateShortcutLabel
-        ? gt`Click to queue, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to steer`
-        : gt`Click to queue, ${{ modifier }}-click to steer`;
+        ? gt`Click to send up next, ${{ modifier }}-click or ${{ shortcut: alternateShortcutLabel }} to send now`
+        : gt`Click to send up next, ${{ modifier }}-click to send now`;
   const submitTooltip =
     submitStatus ??
     (compactsBeforeSend
@@ -538,11 +538,12 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const sendButton = (
     <button
       type={showResume ? "button" : "submit"}
+      data-composer-send=""
       className={cn(
-        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full outline-none transition-all duration-150 enabled:cursor-pointer hover:scale-105 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-background/70 disabled:pointer-events-none disabled:hover:scale-100 motion-reduce:transition-none motion-reduce:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
         stageBackdropVariant
-          ? "bg-transparent text-white enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
-          : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",
+          ? "bg-transparent text-white shadow-xs enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
+          : "bg-foreground text-background hover:bg-foreground/90 disabled:bg-foreground/12 disabled:text-muted-foreground",
       )}
       {...pointerFocusProps}
       ref={pointer === null ? undefined : watchModifier}
@@ -579,9 +580,9 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         <PlayIcon className="size-4 fill-current" aria-hidden="true" />
       ) : isEditingQueuedMessage ? (
         <CheckIcon className="size-4" aria-hidden="true" />
-      ) : isRunning && isQueuing ? (
-        <ListPlusIcon className="size-4" aria-hidden="true" />
-      ) : isRunning ? (
+      ) : dispatchMode === "queue" ? (
+        <Clock3Icon className="size-4" aria-hidden="true" />
+      ) : dispatchMode === "steer" ? (
         <CornerUpRightIcon className="size-4" aria-hidden="true" />
       ) : (
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -612,12 +613,15 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     );
   }
 
+  // No wrapper: the classic composer layout keys on the actions row holding only buttons and the
+  // send button's span, and a div here switched the whole composer back to the stock layout.
   return withStopButton(
-    <div data-chat-composer-compact-send="true" className="flex items-center gap-2">
+    <>
       <SharedTooltipTrigger
         render={
           <button
             type="button"
+            data-chat-composer-compact-send="true"
             className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-(--control-radius) px-2 font-medium text-base text-foreground/80 tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64 sm:text-sm aria-pressed:bg-accent/60 aria-pressed:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
             {...pointerFocusProps}
             aria-pressed={!keepFullHistory}
@@ -649,6 +653,6 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       </SharedTooltipTrigger>
       {children}
       {submit}
-    </div>,
+    </>,
   );
 });

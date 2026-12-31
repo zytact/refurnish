@@ -157,7 +157,7 @@ async function pressModT() {
 }
 
 describe("add surface launcher", () => {
-  it("opens the surface the arrow keys moved to, also from an unavailable one", async () => {
+  it("opens the surface the arrow keys moved to and leaves out unavailable ones", async () => {
     const onAddTerminal = vi.fn();
     const onAddFiles = vi.fn();
     await using screen = await render(
@@ -173,8 +173,9 @@ describe("add surface launcher", () => {
     const launcher = screen.getByRole("group", { name: "Open a surface" });
     launcher.element().focus();
     await userEvent.keyboard("{Tab}");
-    await expect.element(launcher.getByRole("button", { name: /^Browser/ })).toHaveFocus();
-    await userEvent.keyboard("{ArrowDown}");
+    await expect
+      .element(launcher.getByRole("button", { name: /^Browser/ }))
+      .not.toBeInTheDocument();
     await expect.element(launcher.getByRole("button", { name: /^Terminal/ })).toHaveFocus();
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(onAddTerminal).not.toHaveBeenCalled();

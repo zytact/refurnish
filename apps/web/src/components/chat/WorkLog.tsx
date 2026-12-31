@@ -71,7 +71,7 @@ function WorkLogLine({
     <div
       {...(beside ? {} : lineProps)}
       className={cn(
-        "flex min-h-6 min-w-0 gap-1.5 text-sm leading-relaxed select-none [&_*]:select-none",
+        "flex min-h-6 min-w-0 gap-1.5 text-xs leading-relaxed select-none [&_*]:select-none",
         wrapLabel ? "items-start" : "items-center",
         !beside && toggleRing,
       )}
@@ -110,7 +110,7 @@ function WorkLogLine({
 function useRowClassName(interactive: boolean, focusable = interactive) {
   const grouped = use(GroupedRows);
   return cn(
-    "group/timeline-row relative w-full min-w-0 rounded-md px-0.5 text-left transition-colors",
+    "group/timeline-row relative w-full min-w-0 rounded-md pe-0.5 text-left transition-colors",
     grouped ? "py-0" : "py-0.5",
     interactive && "cursor-pointer",
     focusable && focusRingClassName,

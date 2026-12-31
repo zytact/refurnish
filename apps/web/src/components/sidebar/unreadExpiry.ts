@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
  * as `{ lastActiveAt, expiredBefore }` in epoch ms.
  */
 const STORAGE_KEY = "classic:sidebar:unread-expiry";
-export const UNREAD_EXPIRY_GAP_MS = 6 * 60 * 60 * 1000;
+const UNREAD_EXPIRY_GAP_MS = 6 * 60 * 60 * 1000;
 // Activity is written at most this often; a gap is hours long, so a minute is precise enough.
 const ACTIVITY_WRITE_INTERVAL_MS = 60 * 1000;
 
@@ -53,7 +53,7 @@ function current(): UnreadExpiryState {
 }
 
 /** Records use of the app. After a gap of six hours or more, unread results stop lifting. */
-export function noteUnreadExpiryActivity(now = Date.now()) {
+function noteUnreadExpiryActivity(now = Date.now()) {
   // Another window may have written since this one last looked.
   const stored = readStored();
   const previous = stored ?? current();

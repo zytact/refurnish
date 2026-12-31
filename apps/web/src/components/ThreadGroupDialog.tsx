@@ -14,7 +14,7 @@ import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react";
-import { ListTreeIcon } from "~/classicIcons";
+import { ListTreeIcon } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { create } from "zustand";
 

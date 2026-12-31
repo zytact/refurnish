@@ -1,7 +1,7 @@
 import { useRender } from "@base-ui/react/use-render";
 import { useGT } from "gt-react";
 import { createContext, type ReactElement, type ReactNode, use } from "react";
-import { ChevronDownIcon, XIcon } from "~/classicIcons";
+import { ChevronDownIcon, XIcon } from "lucide-react";
 
 import { cn } from "../../lib/utils";
 import { Button } from "../ui/button";

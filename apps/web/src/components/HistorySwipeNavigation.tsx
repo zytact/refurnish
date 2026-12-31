@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, ArrowRightIcon } from "~/classicIcons";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn, isMacPlatform } from "../lib/utils";

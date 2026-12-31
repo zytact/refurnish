@@ -1415,7 +1415,7 @@ export default function DiffPanel({
           }}
         >
           <DropdownMenuTrigger
-            render={<Button size="xs" variant="secondary" />}
+            render={<Button size="sm" variant="secondary" />}
             className={cn(
               "max-w-full",
               headerCommitSha !== null && "min-w-0 shrink",
@@ -1622,7 +1622,7 @@ export default function DiffPanel({
         {isGitSelection && gitRepositories.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button size="xs" variant="ghost-muted" />}
+              render={<Button size="sm" variant="ghost-muted" />}
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: gitRepository?.name ?? threadFolderName }}`}
             >
@@ -1661,7 +1661,7 @@ export default function DiffPanel({
         {repositorySections.length > 0 && (
           <DropdownMenu>
             <DropdownMenuTrigger
-              render={<Button size="xs" variant="ghost-muted" />}
+              render={<Button size="sm" variant="ghost-muted" />}
               className="min-w-14 max-w-48 shrink"
               aria-label={gt`Repository: ${{ name: selectedSection?.name ?? gt`All repositories` }}`}
             >
@@ -1717,7 +1717,7 @@ export default function DiffPanel({
                 render={
                   // Too narrow for both refs, keep the target readable and drop the head, which
                   // is the thread's own branch.
-                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] items-center gap-2 overflow-hidden @max-[20rem]/diff-refs:hidden" />
+                  <span className="flex min-w-[min(3rem,calc(100%-2.75rem))] shrink-[999] items-center gap-2 overflow-hidden @max-[20rem]/diff-refs:hidden" />
                 }
               >
                 <span dir="ltr" className="min-w-0 max-w-48 truncate">

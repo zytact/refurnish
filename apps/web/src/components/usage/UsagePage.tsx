@@ -22,7 +22,7 @@ import * as Cause from "effect/Cause";
 import { T, useGT, useMessages, plural, part } from "gt-react";
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { ChevronDownIcon, CircleAlertIcon, SlidersHorizontalIcon, XIcon } from "~/classicIcons";
+import { ChevronDownIcon, CircleAlertIcon, SlidersHorizontalIcon, XIcon } from "lucide-react";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { getCommandPaletteOpener } from "../../commandPaletteStore";
 import { isCommandPaletteOpen } from "../../commandPaletteBus";

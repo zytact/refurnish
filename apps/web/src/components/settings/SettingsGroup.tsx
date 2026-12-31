@@ -17,6 +17,8 @@ export function SettingsGroup({
   return (
     <div
       data-slot="settings-group"
+      // calmPages.css draws the hairline between rows, inset to the rows' text column.
+      data-settings-divided={variant === "grouped" && divided ? "" : undefined}
       {...props}
       className={cn(
         "relative overflow-visible text-foreground",

@@ -1,4 +1,4 @@
-import { X } from "~/classicIcons";
+import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { SharedTooltipTrigger } from "~/components/ui/shared-tooltip";
 

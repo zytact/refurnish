@@ -1,4 +1,4 @@
-import { PlusIcon, XIcon } from "~/classicIcons";
+import { PlusIcon, XIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { useState, type SetStateAction } from "react";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";

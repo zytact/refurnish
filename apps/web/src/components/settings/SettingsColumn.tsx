@@ -40,7 +40,7 @@ import {
   SmartphoneIcon,
   WrenchIcon,
   XIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 
 import { cn } from "../../lib/utils";
 import { mcpFailuresByEnvironmentAtom } from "../../state/presentation";

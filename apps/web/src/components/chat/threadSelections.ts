@@ -102,6 +102,9 @@ export const selectPendingHandoffSource = (structure: ThreadStructure | null) =>
 };
 
 /** User messages and question cards: every row ChatView reads unless it anchors or shows feedback. */
+export const selectFailedErrorRows = (rows: Rows) =>
+  rows.filter(({ item }) => item.type === "error" && item.status === "failed");
+
 export const selectConversationRows = (rows: Rows) =>
   rows.filter(
     (row): row is OrchestrationV2ProjectedTurnItem =>

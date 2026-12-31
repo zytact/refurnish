@@ -48,9 +48,10 @@ import {
   type ReactNode,
 } from "react";
 
+import { cn } from "~/lib/utils";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import { IssueDetailPanel } from "~/components/issue/IssueDetailPanel";
-import { IssueRow, type IssueRowTarget } from "~/components/issue/IssueRow";
+import { IssueRow, issueAssignedToViewer, type IssueRowTarget } from "~/components/issue/IssueRow";
 import {
   issuePanelReference,
   useIssueIntentPrefetch,
@@ -625,7 +626,7 @@ export function IssuesPage() {
       error={gt`Update this environment's T3 Code server to browse issues.`}
     />
   ) : noneAnswered && list.awaitingFirstAnswer ? (
-    <PullRequestListGhost ariaLabel={gt`Loading issues`} />
+    <PullRequestListGhost caption={gt`Loading issues…`} />
   ) : noneAnswered && list.error ? (
     <PullRequestsUnavailableState
       icon={<IssueGlyph.issue />}
@@ -682,15 +683,17 @@ export function IssuesPage() {
         const presentation = issueTrackerPresentation(group.tracker.tracker);
         const showScope = new Set(group.rows.map((row) => row.scope.toLowerCase())).size > 1;
         return (
-          <section key={issueTrackerKey(group.tracker)} className="flex flex-col gap-1">
-            <h2 className="flex min-w-0 items-center gap-1.5 whitespace-nowrap px-3 text-xs font-medium text-muted-foreground">
-              <presentation.Icon aria-hidden className="size-3.5 shrink-0" />
+          <section key={issueTrackerKey(group.tracker)} className="flex flex-col">
+            {/* The sidebar's section heading, with its mark in the column of the rows' marks. */}
+            <h2 className="flex h-8 min-w-0 items-center gap-2 whitespace-nowrap px-3 text-xs font-medium text-ink-muted">
+              <span aria-hidden className="flex w-4 shrink-0 justify-center">
+                <presentation.Icon className="size-3.5" />
+              </span>
               <span className="shrink-0">{presentation.providerName}</span>
-              <span className="min-w-0 truncate font-normal">
+              <span className="min-w-0 truncate font-normal text-ink-faint">
                 {presentation.providerName.toLowerCase() !== group.tracker.host
-                  ? `· ${group.tracker.host} `
+                  ? `${group.tracker.host} · `
                   : null}
-                ·{" "}
                 {gt`${plural(
                   { count: group.tracker.projectCount },
                   {
@@ -701,7 +704,7 @@ export function IssuesPage() {
               </span>
             </h2>
             {!group.tracker.configured ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-3 text-xs text-ink-muted">
                 {group.tracker.detail === null
                   ? gt`This tracker cannot be read right now.`
                   : issueTrackerDetailText(group.tracker.detail, resolve)}
@@ -716,7 +719,7 @@ export function IssuesPage() {
               </p>
             ))}
             {group.tracker.configured && group.rows.length === 0 && group.errors.length === 0 ? (
-              <p className="px-3 text-sm text-muted-foreground">
+              <p className="px-3 text-xs text-ink-muted">
                 {debouncedQuery ? (
                   <T>Nothing matches that.</T>
                 ) : (
@@ -730,6 +733,10 @@ export function IssuesPage() {
                   {index > 0 ? <Separator /> : null}
                   <IssueRow
                     entry={row}
+                    assignedToYou={issueAssignedToViewer(
+                      row,
+                      held.get(row.environmentId)?.answer.viewers[row.host],
+                    )}
                     selected={row === panelListEntry}
                     showScope={showScope}
                     showTracker={showTracker}
@@ -795,7 +802,12 @@ export function IssuesPage() {
             </WorkspaceBreadcrumb>
             <div className="min-w-0 flex-1" />
             <div
-              className="flex items-center gap-1 [-webkit-app-region:no-drag]"
+              className={cn(
+                "flex items-center gap-1 [-webkit-app-region:no-drag]",
+                // At the window's edge it takes the place this button has on every other page.
+                !rightPanelState.isOpen &&
+                  "absolute top-(--workspace-controls-top) right-(--workspace-controls-right) mr-px h-(--workspace-topbar-height)",
+              )}
               data-workspace-titlebar-controls
             >
               <PanelLayoutControls
@@ -838,7 +850,7 @@ export function IssuesPage() {
                   label={gt`Sort issues`}
                   triggerIcon={<ArrowDownUpIcon aria-hidden className="size-4" />}
                   triggerLabel={gt({ context: "verb, button that sorts a list" })`Sort`}
-                  outlined
+                  toolbar
                   value={search.order ?? "updated"}
                   options={resolveFilterOptions(SORT_OPTIONS, resolve)}
                   onChange={(order) =>
@@ -887,8 +899,8 @@ export function IssuesPage() {
                   />
                 ) : null}
                 <Button
-                  size="icon"
-                  variant="outline"
+                  size="icon-sm"
+                  variant="ghost-muted"
                   aria-label={gt`Refresh issues`}
                   onClick={list.refresh}
                   disabled={list.isPending}
@@ -1033,7 +1045,10 @@ function FilterMenu<Value extends string>({
   if (!current) return null;
   return (
     <Menu>
-      <MenuTrigger aria-label={`${label}: ${current.label}`} render={<Button variant="outline" />}>
+      <MenuTrigger
+        aria-label={`${label}: ${current.label}`}
+        render={<Button variant="ghost-muted" size="sm" />}
+      >
         <PullRequestFilterOptionIcon option={current} />
         <span className="truncate">{current.label}</span>
       </MenuTrigger>

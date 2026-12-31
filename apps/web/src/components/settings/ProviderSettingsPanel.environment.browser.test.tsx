@@ -338,7 +338,7 @@ describe("EnvironmentProviderSettings routing", () => {
       },
     ]);
     await using _screen = await render(panel());
-    const rows = page.getByRole("navigation").getByRole("button", { name: /Antigravity/ });
+    const rows = page.getByRole("button", { name: "Open Antigravity" });
     await expect.element(rows.first()).toBeVisible();
 
     expect(rows.elements()).toHaveLength(1);

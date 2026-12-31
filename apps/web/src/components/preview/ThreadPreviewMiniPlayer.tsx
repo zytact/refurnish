@@ -227,6 +227,8 @@ function BrowserMiniPlayer({
               visible
               followSize={false}
               controlPosition="bottom"
+              empty={snapshot.navStatus._tag === "Idle"}
+              agentOwned={snapshot.automationOwner !== undefined}
               onViewport={(viewport) =>
                 useStreamedSourceSize.setState(
                   (state) =>

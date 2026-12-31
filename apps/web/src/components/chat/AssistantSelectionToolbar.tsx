@@ -35,6 +35,7 @@ import { primaryServerKeybindingsAtom } from "~/state/server";
 import { AssistantSelectionMenu } from "./AssistantSelectionMenu";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext, HiddenThreadContext } from "./backgroundThread";
+import "./AssistantSelectionToolbar.css";
 
 export function AssistantSelectionToolbar({
   viewport,

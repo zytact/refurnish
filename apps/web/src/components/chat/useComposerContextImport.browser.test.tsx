@@ -306,8 +306,13 @@ it.each([
     return;
   }
   const draft = store.getComposerDraft(target)!;
+  // A reload moves an inline attachment into the tray.
   expect(draft.prompt).toBe(
-    edit === "delete" || edit === "delete-annotation" ? "Keep this edit" : pastedPrompt,
+    edit === "delete" || edit === "delete-annotation"
+      ? "Keep this edit"
+      : edit === "reload"
+        ? ""
+        : pastedPrompt,
   );
   const attachments = kind === "file" ? draft.files : draft.images;
   if (edit === "marker") {

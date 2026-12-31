@@ -74,8 +74,6 @@ function EmptyProjectFilePicker() {
   return (
     <CommandPaletteContent
       aria-label={gt`File picker`}
-      escapeLabel={gt({ context: "button, leaves the file picker" })`Back`}
-      footerActionLabel={gt`Open file`}
       inputProps={{ disabled: true, placeholder: gt`Search files…` }}
       mode="none"
       testId="project-file-picker"
@@ -150,9 +148,7 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     <CommandPaletteContent
       aria-label={gt`File picker`}
       autoHighlight="always"
-      escapeLabel={gt({ context: "button, leaves the file picker" })`Back`}
-      footerActionLabel={isSearchingKeptRows ? undefined : gt`Open file`}
-      footerTrailing={
+      footer={
         isSearchingKeptRows ? (
           <span className="flex items-center gap-1.5 text-xs">
             <Spinner size="xs" tone="muted" />

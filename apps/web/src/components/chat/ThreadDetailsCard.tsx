@@ -24,29 +24,11 @@ import { useOwnerWindow } from "../../lib/ownerWindow";
 // Environment and workspace stay visible at compact density so they remain reachable by scrolling
 // without pushing previously compact cards into essential density.
 function compactRetainedWorkspaceHeight(element: HTMLElement) {
-  const ignoredUnits = new Set<HTMLElement>();
-  let total = 0;
-  for (const block of element.querySelectorAll<HTMLElement>(
-    "[data-thread-details-block-id='environment'], [data-thread-details-block-id='workspace']",
-  )) {
-    const unit = block.closest<HTMLElement>("[data-thread-details-unit]");
-    if (unit && ignoredUnits.has(unit)) continue;
-    const hasOtherVisibleBlock =
-      unit !== null &&
-      Array.from(unit.querySelectorAll<HTMLElement>("[data-thread-details-block-id]")).some(
-        (candidate) =>
-          candidate.dataset.threadDetailsBlockId !== "environment" &&
-          candidate.dataset.threadDetailsBlockId !== "workspace" &&
-          candidate.offsetHeight > 0,
-      );
-    if (unit && !hasOtherVisibleBlock) {
-      ignoredUnits.add(unit);
-      total += unit.offsetHeight;
-    } else {
-      total += block.offsetHeight;
-    }
-  }
-  return total;
+  return Array.from(
+    element.querySelectorAll<HTMLElement>(
+      "[data-thread-details-block-id='environment'], [data-thread-details-block-id='workspace']",
+    ),
+  ).reduce((total, block) => total + block.offsetHeight, 0);
 }
 
 export function ThreadDetailsCard({

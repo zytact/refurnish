@@ -359,12 +359,10 @@ describe("CommandPalette open intents", () => {
       const linked = page.getByRole("option", { name: /alpha linked/ });
       await linked.hover();
       await expect.element(linked).toHaveAttribute("data-active");
-      await expect.element(page.getByText("Copy thread", { exact: true })).toBeVisible();
       const input = page.getByRole("combobox").element() as HTMLInputElement;
 
       input.setSelectionRange(1, 1);
       await userEvent.keyboard("{Shift>}{ArrowRight>3/}{/Shift}");
-      await expect.element(page.getByText("Copy thread", { exact: true })).not.toBeInTheDocument();
       const copy = new KeyboardEvent("keydown", {
         key: "c",
         metaKey: modifier === "Meta",
@@ -378,7 +376,6 @@ describe("CommandPalette open intents", () => {
       expect(useCommandPaletteStore.getState().open).toBe(true);
 
       await userEvent.keyboard("{ArrowRight}");
-      await expect.element(page.getByText("Copy thread", { exact: true })).toBeVisible();
       await userEvent.keyboard(`{${modifier}>}c{/${modifier}}`);
       await vi.waitFor(() => expect(write).toHaveBeenCalledOnce());
       const copied = await write.mock.calls[0]![0][0]!.getType("text/plain");

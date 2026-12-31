@@ -57,7 +57,7 @@ import {
   UnplugIcon,
   XIcon,
   WifiOffIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import {
   memo,
   Fragment,
@@ -619,7 +619,7 @@ export function SidebarInboxMachine(props: { label: string }) {
 }
 
 /** A card's height in rem, from the lines it shows; summed in px at the 16px default. */
-export function sidebarCardHeightRem(input: {
+function sidebarCardHeightRem(input: {
   middleFolds: boolean;
   bottomFolds: boolean;
   titleLine: Exclude<SidebarRowLine, "hidden">;

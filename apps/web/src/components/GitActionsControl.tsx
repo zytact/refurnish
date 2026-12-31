@@ -34,6 +34,7 @@ import { flushSync } from "react-dom";
 import {
   CheckIcon,
   ChevronDownIcon,
+  EllipsisIcon,
   CloudDownloadIcon,
   CloudUploadIcon,
   FileDiffIcon,
@@ -43,12 +44,11 @@ import {
   LockIcon,
   GlobeIcon,
 } from "lucide-react";
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { RadioGroup } from "~/components/ui/radio-group";
-import { Skeleton } from "~/components/ui/skeleton";
+import { RadioCard, RadioGroup } from "~/components/ui/radio-group";
 import { Spinner } from "~/components/ui/spinner";
 import { Toggle, ToggleGroup } from "~/components/ui/toggle-group";
 import { cn } from "~/lib/utils";
+import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import {
   buildMenuItems,
   formatGitActionElapsed,
@@ -160,6 +160,7 @@ export interface GitActionsBranchFollower {
 }
 
 interface GitActionsViewProps {
+  besideBranch?: boolean;
   compact?: boolean;
   showActions?: boolean;
   showChanges?: boolean;
@@ -632,10 +633,7 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   return (
     <Dialog open={props.open} onOpenChange={handleOpenChange}>
       <WizardPopup>
-        <WizardHeader
-          title={gt`Publish repository`}
-          description={gt`Pick where to host it, then point us at a repo to push to.`}
-        >
+        <WizardHeader title={gt`Publish repository`}>
           <WizardSteps
             steps={publishWizardSteps}
             currentStep={publishWizardStep}
@@ -651,44 +649,30 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
         </WizardHeader>
 
         <WizardPanel>
-          <div className={cn("space-y-2", publishWizardStep !== 0 && "hidden")}>
-            <span id="publish-provider-cards-label" className="text-xs font-medium text-foreground">
-              <T>Provider</T>
-            </span>
+          <div className={cn(publishWizardStep !== 0 && "hidden")}>
             <RadioGroup
               value={publishProvider}
               onValueChange={(value) => {
                 setSelectedPublishProvider(value as SourceControlProviderKind);
                 setPublishRepositoryOverride(null);
               }}
-              aria-labelledby="publish-provider-cards-label"
-              className="grid grid-cols-2"
+              aria-label={gt`Provider`}
+              className="grid grid-cols-1 sm:grid-cols-2"
             >
               {sortedPublishProviderOptions.map((option) => {
                 const readiness = publishProviderReadiness(option.value);
-                const isSelected = publishProvider === option.value && readiness.ready;
                 if (!readiness.ready) {
                   return (
                     <div
                       key={option.value}
-                      className="relative flex cursor-not-allowed items-center gap-3 rounded-lg border border-border bg-background px-3 py-3 text-left opacity-64 dark:border-transparent dark:bg-white/[0.035]"
+                      className="flex min-w-0 items-center gap-3 rounded-lg py-2 ps-3 pe-2 text-body ring-1 ring-inset ring-line"
                     >
-                      <option.Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                        {option.label}
-                      </span>
+                      <option.Icon className="size-4 shrink-0" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate font-medium">{option.label}</span>
                       <SharedTooltipTrigger
                         render={
-                          <Button
-                            variant="warning-outline"
-                            size="micro"
-                            onClick={(event) => {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              openSourceControlSettings();
-                            }}
-                          >
-                            <T>Setup Required</T>
+                          <Button variant="outline" size="xs" onClick={openSourceControlSettings}>
+                            <T>Set up</T>
                           </Button>
                         }
                         label={
@@ -702,22 +686,10 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                 }
 
                 return (
-                  <RadioPrimitive.Root
-                    key={option.value}
-                    value={option.value}
-                    className={cn(
-                      "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-3 text-left outline-none transition-[background-color,border-color,box-shadow]",
-                      "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-                      isSelected
-                        ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary/35 dark:border-transparent dark:bg-primary/10 dark:shadow-none dark:ring-1 dark:ring-primary/30"
-                        : "border-border bg-background hover:border-foreground/20 hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
-                    )}
-                  >
-                    <option.Icon className="size-5 shrink-0" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                      {option.label}
-                    </span>
-                  </RadioPrimitive.Root>
+                  <RadioCard key={option.value} value={option.value}>
+                    <option.Icon className="size-4 shrink-0" aria-hidden />
+                    <span className="min-w-0 truncate font-medium">{option.label}</span>
+                  </RadioCard>
                 );
               })}
             </RadioGroup>
@@ -797,32 +769,17 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
                     description: gt`Anyone on the web`,
                     Icon: GlobeIcon,
                   },
-                ].map((option) => {
-                  const isSelected = publishVisibility === option.value;
-                  return (
-                    <RadioPrimitive.Root
-                      key={option.value}
-                      value={option.value}
-                      className={cn(
-                        "relative flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2.5 text-left outline-none transition-[background-color,border-color,box-shadow]",
-                        "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background",
-                        isSelected
-                          ? "border-primary bg-background shadow-sm ring-2 ring-inset ring-primary/35 dark:border-transparent dark:bg-primary/10 dark:shadow-none dark:ring-1 dark:ring-primary/30"
-                          : "border-border bg-background hover:border-foreground/20 hover:bg-muted/50 dark:border-transparent dark:bg-white/[0.035] dark:hover:bg-accent",
-                      )}
-                    >
-                      <option.Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-medium text-foreground">
-                          {option.label}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {option.description}
-                        </span>
+                ].map((option) => (
+                  <RadioCard key={option.value} value={option.value}>
+                    <option.Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block font-medium">{option.label}</span>
+                      <span className="block text-xs text-muted-foreground">
+                        {option.description}
                       </span>
-                    </RadioPrimitive.Root>
-                  );
-                })}
+                    </span>
+                  </RadioCard>
+                ))}
               </RadioGroup>
             </div>
 
@@ -1034,6 +991,7 @@ function CheckoutGitActionsControl({
   branchFollower,
   quietUntilWork = false,
   repositoryPath,
+  besideBranch = false,
   compact = false,
   showActions = true,
   showChanges = true,
@@ -1233,7 +1191,8 @@ function CheckoutGitActionsControl({
       ? (quickAction.hint ?? gt`This action is currently unavailable.`)
       : null;
   const gitActionProgress = resolveGitActionProgressPresentation(vcsActionState, messages);
-  // A fresh draft or a thread with no turns hides commit, push, and diff rows until there is work.
+  // A fresh draft or a thread with no turns hides commit and push until there is work. Its Changes
+  // row always shows: it would otherwise push the rows below down once Git status arrives.
   const quietEmptyDraft =
     quietUntilWork &&
     gitActionProgress === null &&
@@ -1696,7 +1655,8 @@ function CheckoutGitActionsControl({
   );
 
   if (!gitCwd) return null;
-
+  const inline = besideBranch && !gitActionProgress && !visibleInlineSuccess;
+  const ActionsIcon = inline ? EllipsisIcon : ChevronDownIcon;
   return (
     <>
       {!showActions ? null : !isRepo ? (
@@ -1718,10 +1678,12 @@ function CheckoutGitActionsControl({
           role="group"
           aria-label={target ? gt`Git actions for ${{ name: target.name }}` : gt`Git actions`}
           ref={panelAnchorRef}
+          data-panel-inline-actions={inline || undefined}
           onPointerEnter={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           onFocus={hasGitMenuContent ? undefined : refreshStatusForEmptyMenu}
           className={cn(
             "shrink-0",
+            besideBranch && !inline && "col-span-full",
             THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS,
             gitActionProgress && "bg-black/[0.035] dark:bg-white/[0.055]",
           )}
@@ -1762,7 +1724,7 @@ function CheckoutGitActionsControl({
               >
                 <GitQuickActionIcon
                   quickAction={quickAction}
-                  SourceControlIcon={SourceControlIcon}
+                  SourceControlIcon={inline ? PullRequestGlyph.pullRequest : SourceControlIcon}
                   className={THREAD_DETAILS_PANEL_ICON_CLASS}
                 />
                 <span
@@ -1795,7 +1757,7 @@ function CheckoutGitActionsControl({
             >
               <GitQuickActionIcon
                 quickAction={quickAction}
-                SourceControlIcon={SourceControlIcon}
+                SourceControlIcon={inline ? PullRequestGlyph.pullRequest : SourceControlIcon}
                 className={THREAD_DETAILS_PANEL_ICON_CLASS}
               />
               <span
@@ -1852,12 +1814,15 @@ function CheckoutGitActionsControl({
                     </>
                   }
                 >
-                  <ChevronDownIcon
-                    aria-hidden="true"
-                    className={THREAD_DETAILS_PANEL_CHEVRON_CLASS}
-                  />
+                  <ActionsIcon aria-hidden="true" className={THREAD_DETAILS_PANEL_CHEVRON_CLASS} />
                 </SharedTooltipTrigger>
-                <MenuPopup align="end" anchor={panelAnchorRef} className="w-(--anchor-width)">
+                <MenuPopup
+                  align="end"
+                  anchor={panelAnchorRef}
+                  className={
+                    inline ? "w-[min(17rem,var(--available-width))]" : "w-(--anchor-width)"
+                  }
+                >
                   {gitItems}
                 </MenuPopup>
               </Menu>
@@ -1866,7 +1831,7 @@ function CheckoutGitActionsControl({
         </div>
       )}
 
-      {showChanges && isRepo && !quietEmptyDraft ? (
+      {showChanges && isRepo ? (
         <Tooltip>
           <TooltipTrigger
             render={
@@ -1875,6 +1840,7 @@ function CheckoutGitActionsControl({
                 variant="ghost"
                 size="sm"
                 part="row"
+                className={besideBranch ? "col-span-full" : undefined}
                 disabled={!onOpenChanges}
                 onClick={() =>
                   onOpenChanges?.(
@@ -1890,24 +1856,13 @@ function CheckoutGitActionsControl({
               <span className="shrink-0">
                 <T>Changes</T>
               </span>
-              {changesBaseLabel &&
-              (repositoryPath === undefined || resolvedChangesTotals?.baseRef) ? (
-                <SharedTooltipTrigger
-                  render={
-                    <span
-                      dir="ltr"
-                      className="pointer-events-auto min-w-0 truncate font-normal text-muted-foreground"
-                    />
-                  }
-                  label={
-                    <bdi dir="ltr">{baseRef ? formatComparison(baseRef) : changesBaseLabel}</bdi>
-                  }
-                  className="max-w-96 break-words"
-                >
+              {changesBaseLabel ? (
+                <span className="truncate font-normal text-muted-foreground pointer-fine:sr-only">
                   {changesBaseLabel}
-                </SharedTooltipTrigger>
+                </span>
               ) : null}
-              {resolvedChangesTotals ? (
+              {/* No +0 -0 before Git status can say so. */}
+              {!resolvedChangesTotals ? null : (
                 <span
                   role="group"
                   aria-label={gt`${{ additions: changesTotals.insertions }} additions, ${{ deletions: changesTotals.deletions }} deletions`}
@@ -1934,25 +1889,25 @@ function CheckoutGitActionsControl({
                     -{formatDiffTotal(changesTotals.deletions)}
                   </span>
                 </span>
-              ) : gitStatusError ? null : (
-                <span className="ml-auto flex shrink-0 items-center gap-2 self-center ps-2">
-                  <Skeleton shape="pill" className="h-3 w-5" />
-                  <Skeleton shape="pill" className="h-3 w-5" />
-                  <span className="sr-only">
-                    <T>Loading totals</T>
-                  </span>
-                </span>
               )}
             </span>
           </TooltipTrigger>
-          {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
+          {changesBaseLabel || changesBreakdown ? (
             // Base UI fixes the popup width on open; remeasure when the breakdown changes.
-            <TooltipPopup key={JSON.stringify(changesBreakdown)} side="bottom">
-              <ChangeBreakdownGrid
-                breakdown={changesBreakdown}
-                total={{ additions: changesTotals.insertions, deletions: changesTotals.deletions }}
-                formatCount={formatDiffCount}
-              />
+            <TooltipPopup key={JSON.stringify([changesBaseLabel, changesBreakdown])} side="bottom">
+              {changesBaseLabel ? (
+                <div className="max-w-80 break-words text-start">{changesBaseLabel}</div>
+              ) : null}
+              {changesBreakdown && (changesTotals.insertions > 0 || changesTotals.deletions > 0) ? (
+                <ChangeBreakdownGrid
+                  breakdown={changesBreakdown}
+                  total={{
+                    additions: changesTotals.insertions,
+                    deletions: changesTotals.deletions,
+                  }}
+                  formatCount={formatDiffCount}
+                />
+              ) : null}
             </TooltipPopup>
           ) : null}
         </Tooltip>

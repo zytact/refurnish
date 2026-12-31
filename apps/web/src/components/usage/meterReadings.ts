@@ -15,7 +15,7 @@ import {
   type UsageTone,
 } from "../chat/ThreadDetailsUsage.logic";
 
-export function accountInitials(email: string): string {
+function accountInitials(email: string): string {
   const [local = "", domain = ""] = email.split("@");
   return `${local[0] ?? ""}${domain[0] ?? ""}`.toUpperCase() || "?";
 }
@@ -65,7 +65,7 @@ function isScoped(window: LimitPoolWindow) {
  * and thresholds as the model picker and the thread details panel. Windows scoped to some models
  * bind the provider only when it reports nothing else.
  */
-export function bindingWindow(
+function bindingWindow(
   windows: readonly LimitPoolWindow[],
   now: number,
   showUsed: boolean,

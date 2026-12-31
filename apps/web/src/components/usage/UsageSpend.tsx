@@ -18,7 +18,7 @@ import {
 import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useId, useState } from "react";
 
-import { InfoIcon } from "~/classicIcons";
+import { InfoIcon } from "lucide-react";
 import {
   mergeAnsweredUsage,
   type EnvironmentUsageStatus,

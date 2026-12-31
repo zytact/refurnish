@@ -1,6 +1,6 @@
 import type { DesktopBridge, DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
-import { ExternalLinkIcon } from "~/classicIcons";
+import { ExternalLinkIcon } from "lucide-react";
 
 import {
   getDesktopUpdateCardTitle,

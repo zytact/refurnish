@@ -72,7 +72,7 @@ import { registerCommands, registerMenuAction } from "../shortcuts/dispatcher";
 import { resolveThreadRouteRef } from "../threadRoutes";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import { Button } from "./ui/button";
-import { ArrowLeftIcon, ArrowRightIcon } from "~/classicIcons";
+import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import {
   navigateHistory,
   useCanNavigateHistory,

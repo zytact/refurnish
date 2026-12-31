@@ -77,7 +77,7 @@ export function resolveThreadHttpQuotas(
   );
 }
 
-export function nextPoolReset(window: LimitPoolWindow, now: number) {
+function nextPoolReset(window: LimitPoolWindow, now: number) {
   const pooled = window.members.length > 1;
   return (
     window.resets.find((reset) => reset.at > now && (!pooled || reset.restoresPercent > 0)) ?? null

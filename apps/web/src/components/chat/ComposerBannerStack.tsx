@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 
 import { Button } from "../ui/button";
@@ -39,6 +40,21 @@ export interface ComposerBannerStackItem {
   readonly onDismiss?: () => void;
   /** For a card the user opened: Escape dismisses it before reaching window shortcuts such as Stop. */
   readonly closesOnEscape?: boolean;
+  /** Something happening right now, such as a held send. */
+  readonly live?: boolean;
+  /** A control in place of the icon on the activity pill, such as read aloud's pause button. */
+  readonly leading?: ReactNode;
+  /** Names the notice as a group of controls, such as the read aloud controls. */
+  readonly toolbarLabel?: string;
+  /** Spoken politely when the notice appears, for a notice that was a toast. */
+  readonly announcement?: string;
+  /**
+   * A fact that needs nothing from you, such as a large paste. On the activity pill it rides
+   * along as a quiet suffix instead of taking the pill from what it shows.
+   */
+  readonly passive?: boolean;
+  /** Where the activity pill ranks this notice; see `composerPillFace`. Unset is "other". */
+  readonly pillSlot?: "update" | "held-send" | "read-aloud";
 }
 
 const GROUPS = ["environment", "attention"] as const;
@@ -202,19 +218,15 @@ function bannerTakesEscape(banner: HTMLElement, event: KeyboardEvent): boolean {
   return !isEditableFocused(target) || target.closest('[data-testid="composer-editor"]') !== null;
 }
 
-function NoticeCard({
-  item,
-  detached = false,
-}: {
-  readonly item: ComposerBannerStackItem;
-  readonly detached?: boolean;
-}) {
-  const gt = useGT();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const closesOnEscape = item.closesOnEscape === true && item.onDismiss !== undefined;
+/** Escape dismisses a notice the user opened, wherever it is drawn. */
+export function useNoticeEscape(
+  rootRef: RefObject<HTMLElement | null>,
+  item: ComposerBannerStackItem | null,
+) {
+  const closesOnEscape = item?.closesOnEscape === true && item.onDismiss !== undefined;
   const dismissOnEscape = useEffectEvent((event: KeyboardEvent) => {
     const root = rootRef.current;
-    if (!root || !item.onDismiss || !bannerTakesEscape(root, event)) return;
+    if (!root || !item?.onDismiss || !bannerTakesEscape(root, event)) return;
     event.preventDefault();
     event.stopPropagation();
     if (root.contains(root.ownerDocument.activeElement)) {
@@ -232,7 +244,19 @@ function NoticeCard({
     const onKeyDown = (event: KeyboardEvent) => dismissOnEscape(event);
     doc.addEventListener("keydown", onKeyDown);
     return () => doc.removeEventListener("keydown", onKeyDown);
-  }, [closesOnEscape]);
+  }, [closesOnEscape, rootRef]);
+}
+
+function NoticeCard({
+  item,
+  detached = false,
+}: {
+  readonly item: ComposerBannerStackItem;
+  readonly detached?: boolean;
+}) {
+  const gt = useGT();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useNoticeEscape(rootRef, item);
   return (
     <ComposerBanner.Root
       ref={rootRef}

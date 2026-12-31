@@ -601,6 +601,10 @@ export function PreviewView({
         resetZoom: handleResetZoom,
         clearCookies: () => void adjustServerTab({ clear: "cookies" }),
         clearCache: () => void adjustServerTab({ clear: "cache" }),
+        // An agent's tab offers this above the page.
+        ...(!serverInputDisabled && !showEmptyState && snapshot?.automationOwner === undefined
+          ? { releaseControl: () => serverSurfaceRef.current?.releaseControl() }
+          : {}),
         ...(nativeServerTab && previewBridge
           ? {
               openDevTools: desktopCall((id) => toggleDesktopTabDevTools(threadRef, id)),
@@ -1183,6 +1187,8 @@ export function PreviewView({
                     : null
                 }
                 visible={visible}
+                empty={showEmptyState}
+                agentOwned={snapshot.automationOwner !== undefined}
                 onFirstFrame={() => setServerStreamSettledTabId(runtimeTabId)}
                 onNoFrames={() => setServerStreamSettledTabId(runtimeTabId)}
                 onControl={(control) =>

@@ -5,14 +5,21 @@ import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { SectionHeaderStatus } from "../ui/collapsible-section-header";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
+import { getTraitsSpeedDisplay } from "./TraitsSpeed";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   deriveWorkflowGroups,
   projectedSubagentsToRuntime,
 } from "@t3tools/client-runtime/state/subagentRuntime";
-import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
-import { deriveProviderSubagentStatus } from "@t3tools/client-runtime/state/thread-execution";
+import {
+  formatSubagentDisplayTitle,
+  resolveSubagentMetadata,
+} from "@t3tools/client-runtime/state/subagent-display";
+import {
+  deriveProviderSubagentStatus,
+  formatSubagentEffort,
+} from "@t3tools/client-runtime/state/thread-execution";
 import {
   deriveThreadRelationshipGraph,
   immediateThreadRelationships,
@@ -40,6 +47,12 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  formatModelSlugName,
+  getProviderOptionStatedValue,
+  resolveSelectableModel,
+} from "@t3tools/shared/model";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
 import * as Arr from "effect/Array";
 import * as DateTime from "effect/DateTime";
@@ -80,13 +93,17 @@ import {
 import {
   useEnvironmentConnected,
   useEnvironmentLabel,
+  useEnvironmentMachines,
   useEnvironmentProvidersIgnoringCheckedAt,
 } from "../../state/environments";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
+import { getTriggerDisplayModelName } from "./providerIconUtils";
 import { serverEnvironment } from "../../state/server";
 import {
   applyProviderInstanceSettings,
   deriveProviderInstanceEntries,
   hasInstanceBadge,
+  type ProviderInstanceEntry,
 } from "../../providerInstances";
 import { threadEnvironment } from "../../state/threads";
 import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestration";
@@ -123,6 +140,11 @@ import {
   THREAD_DETAILS_PANEL_ROW_CONTENT_CLASS,
   THREAD_DETAILS_PANEL_SPLIT_SEPARATOR_CLASS,
 } from "./threadDetailsPanelStyles";
+
+// Lineage rows take two lines: the title with its state, then the model, effort, speed and time.
+const THREAD_LINEAGE_ROW_CLASS = "h-auto min-h-10 flex-1 sm:h-auto sm:min-h-10";
+const THREAD_LINEAGE_META_CLASS =
+  "ms-auto flex shrink-0 items-center gap-1.5 text-2xs font-normal tabular-nums text-muted-foreground";
 
 const THREAD_LINEAGE_INITIAL_COUNT = 6;
 const THREAD_LINEAGE_PAGE_COUNT = 12;
@@ -253,6 +275,61 @@ function ThreadLineageGroup<Row extends LineageRow>(props: {
   );
 }
 
+function relationshipLabel(
+  edge: ThreadRelationshipEdge,
+  currentThreadId: ThreadId,
+  resolve: MessageResolver,
+) {
+  if (edge.kind === "transfer") return resolve(msg("Context transfer"));
+  if (edge.kind === "subagent") {
+    return edge.sourceThreadId === currentThreadId
+      ? resolve(msg("Subagent"))
+      : resolve(msg("Parent agent"));
+  }
+  return edge.sourceThreadId === currentThreadId
+    ? resolve(msg({ context: "noun, a forked thread" })`Fork`)
+    : resolve(msg("Parent thread"));
+}
+
+function lineageModelLabel(model: string, providerEntry: ProviderInstanceEntry | undefined) {
+  const selectedModel = providerEntry?.models.find((entry) => entry.slug === model);
+  return selectedModel
+    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
+    : formatModelSlugName(model);
+}
+
+function lineageSpeedLabel(
+  modelSlug: string | null | undefined,
+  selection: ModelSelection | undefined,
+  provider: ServerProvider | undefined,
+  resolve: MessageResolver,
+) {
+  if (!selection?.options?.length || !modelSlug || !provider) return null;
+  if (
+    selection.instanceId !== provider.instanceId ||
+    resolveSelectableModel(provider.driver, selection.model, provider.models) !== modelSlug
+  ) {
+    return null;
+  }
+  const model = provider.models.find((entry) => entry.slug === modelSlug);
+  // Catalog current values can describe a different thread. Only show an explicit selection.
+  for (const descriptor of model?.capabilities?.optionDescriptors ?? []) {
+    const saved = getProviderOptionStatedValue(descriptor.id, selection);
+    if (
+      descriptor.id === "fastMode" &&
+      descriptor.type === "boolean" &&
+      typeof saved === "boolean"
+    ) {
+      return getTraitsSpeedDisplay({ ...descriptor, currentValue: saved }, resolve)?.label;
+    }
+    if (descriptor.id === "serviceTier" && descriptor.type === "select") {
+      const tier = descriptor.options.find((option) => option.id === saved);
+      if (tier) return tier.label;
+    }
+  }
+  return null;
+}
+
 function relationshipHint(
   edge: ThreadRelationshipEdge,
   currentThreadId: ThreadId,
@@ -280,7 +357,7 @@ function relationshipThreadTitle(input: {
 }
 
 /** The full title, since the row truncates it, with what a click does. */
-function LineageTooltipContent(props: { readonly title: string; readonly hint: string }) {
+function LineageTooltipContent(props: { readonly title: string; readonly hint: ReactNode }) {
   return (
     <>
       <span className="block font-medium" dir={textDirection(props.title)}>
@@ -326,6 +403,8 @@ function LineageSubagentTooltip({
 
 const selectShellTitle = (shell: { readonly title: string } | null) =>
   shell === null ? null : shell.title;
+const selectShellModel = (shell: { readonly modelSelection: ModelSelection } | null) =>
+  shell?.modelSelection;
 
 /**
  * A task delegated to a linked environment. It has no thread here, so it opens the thread there:
@@ -343,6 +422,7 @@ function RemoteSubagentRow(props: {
   const { remoteChild } = props.agent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
   const childTitle = useQuietThreadShellSelector(childRef, selectShellTitle);
+  const childModel = useQuietThreadShellSelector(childRef, selectShellModel);
   const connected = useEnvironmentConnected(remoteChild.environmentId);
   const titles = useEnvironmentQuery(
     connected && childTitle === null
@@ -354,20 +434,29 @@ function RemoteSubagentRow(props: {
   );
   const status = props.agent.status;
   const failed = status === "failed";
+  const running = status === "pending" || status === "running" || status === "waiting";
   const timing = {
     status,
     startedAt: props.agent.startedAt ? DateTime.formatIso(props.agent.startedAt) : null,
     completedAt: props.agent.completedAt ? DateTime.formatIso(props.agent.completedAt) : null,
   };
-  const showElapsed = !failed && deriveSubagentElapsedMs(timing, 0) !== null;
   const title = relationshipThreadTitle({
     title: childTitle ?? titles.data?.[childRef.threadId] ?? props.agent.title ?? gt`Subagent`,
     isSubagent: true,
   });
+  const machine = useEnvironmentMachines().get(remoteChild.environmentId) ?? "server";
+  const modelSelection = props.agent.modelSelection ?? childModel;
+  const { modelLabel, modelSlug } = resolveSubagentMetadata(
+    { model: props.agent.model ?? null, modelSelection, provider: props.provider },
+    m,
+  );
+  const effort = formatSubagentEffort({ modelSlug, modelSelection, provider: props.provider });
+  const speed = lineageSpeedLabel(modelSlug, modelSelection, props.provider, m);
+  // Same two lines as a local child: title and state, then where and what it runs on, and its time.
   const opener = useLinkedThreadOpener(props.parentRef, remoteChild, title);
   const trigger = useSideThreadTrigger();
   return (
-    <li className="group relative flex h-8 items-center rounded-lg">
+    <li className="group relative flex min-h-9 items-center rounded-lg">
       <Tooltip>
         <TooltipTrigger
           delay={200}
@@ -376,6 +465,7 @@ function RemoteSubagentRow(props: {
               size="sm"
               variant="ghost"
               part="row"
+              className={THREAD_LINEAGE_ROW_CLASS}
               {...(opener ? trigger(opener.open, { panel: opener.mode === "linked" }) : {})}
             />
           }
@@ -386,34 +476,55 @@ function RemoteSubagentRow(props: {
             provider={props.provider}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}
-            status={status}
+            // The machine it runs on rides the logo, so the second line lines up with local rows.
+            badge={
+              <EnvironmentMachineIcon
+                kind={machine}
+                aria-label={gt`On ${{ label: remoteChild.label }}`}
+                className="size-2.5"
+              />
+            }
           />
-          <span className="min-w-0 flex-1">
-            <span
-              className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
-              dir={textDirection(title)}
-            >
-              {title}
+          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span
+                className="min-w-0 flex-1 truncate text-left text-sm font-medium leading-4 text-foreground/85"
+                dir={textDirection(title)}
+              >
+                {title}
+              </span>
+              {failed || running ? (
+                <span className={THREAD_LINEAGE_META_CLASS}>
+                  {failed ? (
+                    <span className="text-destructive">
+                      <T context="agent status">Failed</T>
+                    </span>
+                  ) : (
+                    <Spinner
+                      size="xs"
+                      tone="muted"
+                      aria-label={gt({ context: "agent status" })`Running`}
+                    />
+                  )}
+                </span>
+              ) : null}
             </span>
-          </span>
-          <span
-            className={`flex max-w-1/2 shrink-0 gap-1 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"}`}
-          >
-            <span className="truncate">
-              <T>
-                on <Var>{remoteChild.label}</Var>
-              </T>
-            </span>
-            <span className="shrink-0 tabular-nums">
-              ·{" "}
-              {showElapsed ? (
-                <AgentElapsed
-                  environmentId={props.parentRef.environmentId}
-                  agent={timing}
-                  compact
-                />
-              ) : (
-                threadRelationshipStatusLabel(status, m)
+            <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-2xs font-normal leading-4 text-muted-foreground">
+              {modelSlug ? <span className="min-w-0 truncate">{modelLabel}</span> : null}
+              {effort ? <span className="shrink-0">{effort}</span> : null}
+              {speed ? <span className="shrink-0">{speed}</span> : null}
+              {failed ? null : (
+                <span className={THREAD_LINEAGE_META_CLASS}>
+                  {deriveSubagentElapsedMs(timing, 0) !== null ? (
+                    <AgentElapsed
+                      environmentId={props.parentRef.environmentId}
+                      agent={timing}
+                      compact
+                    />
+                  ) : running ? null : (
+                    threadRelationshipStatusLabel(status, m)
+                  )}
+                </span>
               )}
             </span>
           </span>
@@ -987,6 +1098,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const failed = rowStatus === "failed" || rowStatus === "error";
     // A parked agent is idle but alive; it reads as waiting instead of its finished time.
     const parked = projectedAgent?.parked === true;
+    // A child agent shows its state; parents, forks and transfers are named on the second line.
+    const childAgent = isSubagent && !isParent;
+    const running =
+      childAgent && !parked && (rowStatus === "running" || rowStatus === "in_progress");
+    const childFailed = childAgent && failed;
     const canStop =
       agent &&
       (agent.origin === "app_owned" ||
@@ -1011,6 +1127,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       childSelection?.instanceId ?? agent?.providerInstanceId ?? childThread?.providerInstanceId;
     const provider = providers?.find((entry) => entry.instanceId === providerInstanceId);
     const providerDriver = provider?.driver ?? agent?.driver;
+    const providerEntry = providerEntries.find((entry) => entry.instanceId === providerInstanceId);
     const canStopWorkflow =
       canOperateWorkflow &&
       workflowGroup?.workflow.status === "running" &&
@@ -1021,6 +1138,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       : "";
     const project = projects.find((project) => project.id === childThread?.projectId);
     const isSideChat = node?.thread?.lineage.sideChat === true && !isParent;
+    const relationship = isSideChat ? gt`Side chat` : relationshipLabel(edge, props.threadId, m);
     const hint = relationshipHint(edge, props.threadId, isSideChat, m);
     const openProps =
       isSideChat || (isSubagent && !isParent)
@@ -1047,48 +1165,92 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         childProject={project}
       />
     ) : (
-      <LineageTooltipContent title={threadTitle} hint={hint} />
+      <LineageTooltipContent
+        title={threadTitle}
+        hint={
+          <>
+            <span className="block">{hint}</span>
+            <span className="block">{threadRelationshipStatusLabel(rowStatus, m)}</span>
+          </>
+        }
+      />
+    );
+    const relationshipSelection =
+      childSelection ?? agent?.modelSelection ?? childThread?.modelSelection;
+    const savedModel = relationshipSelection?.model ?? agent?.model;
+    const relationshipModel = provider
+      ? (resolveSelectableModel(provider.driver, savedModel, provider.models) ?? savedModel)
+      : savedModel;
+    const relationshipEffort = relationshipModel
+      ? formatSubagentEffort({
+          modelSlug: relationshipModel,
+          modelSelection: relationshipSelection,
+          provider,
+        })
+      : null;
+    const relationshipSpeed = lineageSpeedLabel(
+      relationshipModel,
+      relationshipSelection,
+      provider,
+      m,
     );
     const relationshipContent = (
       <>
         <ThreadRelationshipIcon
-          driver={isSubagent && !isParent ? providerDriver : undefined}
+          driver={providerDriver}
           provider={provider}
           providerEntries={providerEntries}
           fallbackIcon={RelationshipIcon}
-          status={rowStatus}
         />
-        <span className="min-w-0 flex-1">
-          <span
-            className="block truncate text-left text-sm font-medium leading-4 text-foreground/85"
-            dir={textDirection(threadTitle)}
-          >
-            {threadTitle}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span
+              className="min-w-0 flex-1 truncate text-left text-sm font-medium leading-4 text-foreground/85"
+              dir={textDirection(threadTitle)}
+            >
+              {threadTitle}
+            </span>
+            {childFailed || running ? (
+              <span className={`${THREAD_LINEAGE_META_CLASS} ${trailingVisibilityClass}`}>
+                {childFailed ? (
+                  <span className="text-destructive">
+                    <T context="agent status">Failed</T>
+                  </span>
+                ) : (
+                  <Spinner
+                    size="xs"
+                    tone="muted"
+                    aria-label={gt({ context: "agent status" })`Running`}
+                  />
+                )}
+              </span>
+            ) : null}
+            {agent ? null : (
+              <ArrowRightIcon className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            )}
+          </span>
+          <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-2xs font-normal leading-4 text-muted-foreground">
+            {childAgent ? null : <span className="shrink-0">{relationship}</span>}
+            {relationshipModel ? (
+              <span className="min-w-0 truncate">
+                {lineageModelLabel(relationshipModel, providerEntry)}
+              </span>
+            ) : null}
+            {relationshipEffort ? <span className="shrink-0">{relationshipEffort}</span> : null}
+            {relationshipSpeed ? <span className="shrink-0">{relationshipSpeed}</span> : null}
+            {childAgent && !failed ? (
+              <span className={`${THREAD_LINEAGE_META_CLASS} ${trailingVisibilityClass}`}>
+                {parked ? (
+                  threadRelationshipStatusLabel("waiting", m)
+                ) : agent && deriveSubagentElapsedMs(agent, 0) !== null ? (
+                  <AgentElapsed environmentId={props.environmentId} agent={agent} compact />
+                ) : running ? null : (
+                  threadRelationshipStatusLabel(rowStatus, m)
+                )}
+              </span>
+            ) : null}
           </span>
         </span>
-        {agent ? null : (
-          <ArrowRightIcon className="size-3 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-        )}
-        {agent &&
-        !failed &&
-        !parked &&
-        (deriveSubagentElapsedMs(agent, 0) !== null || canStopWorkflow) ? (
-          <span
-            className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
-          >
-            <AgentElapsed environmentId={props.environmentId} agent={agent} compact />
-          </span>
-        ) : !isMergeTarget ? (
-          <span
-            className={
-              workflowGroup
-                ? "sr-only"
-                : `shrink-0 text-2xs ${failed ? "text-destructive" : "text-muted-foreground"} ${trailingVisibilityClass}`
-            }
-          >
-            {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
-          </span>
-        ) : null}
       </>
     );
     const relationshipLink = (
@@ -1100,6 +1262,8 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
               size="sm"
               variant="ghost"
               part={workflowGroup ? "primary" : "row"}
+              className={THREAD_LINEAGE_ROW_CLASS}
+              aria-label={`${threadTitle} ${threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}`}
               {...openProps}
             />
           }
@@ -1131,7 +1295,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
       );
     }
     return (
-      <li key={threadId} className="group relative flex h-8 items-center rounded-lg">
+      <li key={threadId} className="group relative flex min-h-9 items-center rounded-lg">
         {isMergeTarget ? (
           <div className={THREAD_DETAILS_PANEL_SPLIT_GROUP_CLASS}>
             <Tooltip>
@@ -1142,6 +1306,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                     size="sm"
                     variant="ghost"
                     part="primary"
+                    className={THREAD_LINEAGE_ROW_CLASS}
                     aria-label={`${threadTitle} ${threadRelationshipStatusLabel(rowStatus, m)}`}
                     onClick={() => openThread(threadId)}
                   />
@@ -1257,7 +1422,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                       <ThreadDetailsControl
                         size="icon-xs"
                         variant="ghost"
-                        part="icon"
+                        part="headingIcon"
                         data-lineage-subagents
                         aria-label={panelLabel}
                         aria-expanded={subagentsOpen}
@@ -1277,7 +1442,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                         <ThreadDetailsControl
                           size="icon-xs"
                           variant="ghost"
-                          part="icon"
+                          part="headingIcon"
                           aria-label={gt`More thread actions`}
                           disabled={busyAction !== null}
                         />

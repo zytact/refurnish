@@ -229,10 +229,7 @@ export function PullRequestChecksPopover({
         ) : (
           <presentation.Icon
             aria-hidden
-            className={cn(
-              label === undefined || variant !== "icon" ? "size-3.5" : "size-3 shrink-0",
-              presentation.toneClassName,
-            )}
+            className={cn("size-3.5 shrink-0", presentation.toneClassName)}
           />
         )}
         {label !== undefined && variant === "icon" ? (

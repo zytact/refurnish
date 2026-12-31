@@ -76,6 +76,8 @@ export function isVideoAttachment(attachment: ChatFileAttachment): boolean {
 }
 
 export interface ChatMessage {
+  /** Local only. The server echo replaces this message once delivery is acknowledged. */
+  readonly sending?: true;
   readonly context?:
     | import("@t3tools/contracts/composerContext").OrchestrationMessageContext
     | undefined;

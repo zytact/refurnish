@@ -19,6 +19,7 @@ const baseState: ThreadActionMenuState = {
   isRegeneratingTitle: false,
   isRunning: false,
   hasCompletedRun: true,
+  confirmsDelete: true,
   supports: {
     settlement: true,
     autoSettleOptOut: true,
@@ -45,21 +46,21 @@ describe("buildThreadActionMenuItems", () => {
       const expected = reversed
         ? [
             "unpin",
-            "unsettle",
             "unsnooze",
+            "unsettle",
+            "auto-settle",
             "rename",
             "regenerate-title",
-            "auto-settle",
             "archive",
             "delete",
           ]
         : [
             "pin",
-            "settle",
             "snooze",
+            "settle",
+            "auto-settle",
             "rename",
             "regenerate-title",
-            "auto-settle",
             "archive",
             "delete",
           ];
@@ -70,6 +71,11 @@ describe("buildThreadActionMenuItems", () => {
       ).toBe(true);
     },
   );
+
+  it("offers a new thread on the branch once", () => {
+    const items = buildThreadActionMenuItems({ ...baseState, branch: "main" });
+    expect(items.filter((item) => item.id === "new-thread-on-branch")).toHaveLength(1);
+  });
 
   it("disables archive, moving and turning into a project while the thread is running", () => {
     const items = buildThreadActionMenuItems({
@@ -95,7 +101,6 @@ describe("buildSidebarThreadMenuItems", () => {
       canShareWithGuest: true,
       canContinueElsewhere: true,
       canMoveWorkspace: true,
-      confirmsDelete: true,
     });
     const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
       list.flatMap((item) => [
