@@ -539,12 +539,12 @@ export function ServerBrowserSurface(props: {
   const measuresControlBar = onControlBarHeight !== undefined && control !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the control bar's rendered height for an owner that sizes itself around the page
   useEffect(() => {
-    if (!measuresControlBar) return;
-    const bar = controlBarRef.current;
-    if (!showsControlBar || !bar) {
+    if (!showsControlBar) {
       controlBarResized(0);
       return;
     }
+    const bar = controlBarRef.current;
+    if (!bar || !measuresControlBar) return;
     return observeResize(bar, () => controlBarResized(bar.getBoundingClientRect().height));
   }, [measuresControlBar, showsControlBar]);
 

@@ -2789,8 +2789,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     isRevertingCheckpointRef,
     setThreadError,
     countReservedAttachments: () => countQuestionAttachments(cardRequestKeys),
-    addComposerImage: (image) => addComposerDraftImages(cardDraftTarget, [image]),
-    addComposerImagesToDraft: (images) => addComposerDraftImages(cardDraftTarget, images),
+    addComposerImage: (image, addition) =>
+      addComposerDraftImages(cardDraftTarget, [image], addition ? { addition } : undefined),
+    addComposerImagesToDraft: (images, addition) =>
+      addComposerDraftImages(cardDraftTarget, images, addition ? { addition } : undefined),
     addComposerFilesToDraft: (files, options) =>
       addComposerDraftFiles(cardDraftTarget, files, options),
     removeComposerImageFromDraft: (imageId) => {

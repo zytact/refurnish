@@ -666,11 +666,11 @@ export function ComposerActivityPill({
   const dictating = voice !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
   useLayoutEffect(() => {
-    if (working && runId) liveRun.current = runId;
-    else if (liveRun.current !== null && liveRun.current !== runId) {
+    if (liveRun.current !== null && liveRun.current !== runId) {
       liveRun.current = null;
       setRecent(null);
     }
+    if (working && runId) liveRun.current = runId;
     if (working || !runId || !completed || liveRun.current !== runId) return;
     setRecent(runId);
     if (open || questionId || dictating) return;
@@ -694,6 +694,7 @@ export function ComposerActivityPill({
     runningAgents > 0 && !current ? waitingOnSubagentsLabel(runningAgents, m) : gt`Working`;
   const fileLabel =
     totals?.count === 1 ? gt`1 file changed` : gt`${{ count: totals?.count ?? 0 }} files changed`;
+  const changedPath = totals?.count === 1 ? changes?.rootFiles[0]?.path : undefined;
   const activityLabel = done
     ? totals
       ? fileLabel
@@ -807,8 +808,8 @@ export function ComposerActivityPill({
           onClick={activity?.onChanges}
         >
           <FileDiffIcon />
-          <span className="truncate" dir={totals.count === 1 ? "ltr" : undefined}>
-            {totals.count === 1 ? (changes?.rootFiles[0]?.path ?? fileLabel) : fileLabel}
+          <span className="truncate" dir={changedPath ? "ltr" : undefined}>
+            {changedPath ?? fileLabel}
           </span>
           <span className="ms-auto">
             <Diff totals={totals} />

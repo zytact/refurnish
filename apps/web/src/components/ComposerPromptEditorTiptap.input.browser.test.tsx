@@ -1507,3 +1507,80 @@ it.each([
 
   await vi.waitFor(() => expect(serializeEditorDoc(editor.state.doc).value).toBe(expected));
 });
+
+const dictation = vi.hoisted(() => ({
+  owner: "live-words",
+  preview: null as { committed: string; tentative: string } | null,
+  listeners: new Set<() => void>(),
+}));
+vi.mock(import("../speech/voiceInputSession"), async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    readVoicePreview: (ownerKey) =>
+      ownerKey === dictation.owner
+        ? {
+            preview: dictation.preview,
+            capturedDraft: {
+              ownerKey,
+              text: "Hello world",
+              selection: { start: 5, end: 5 },
+            },
+            locale: "en",
+          }
+        : actual.readVoicePreview(ownerKey),
+    subscribeVoicePreview: (ownerKey, listener) => {
+      if (ownerKey !== dictation.owner) return actual.subscribeVoicePreview(ownerKey, listener);
+      dictation.listeners.add(listener);
+      return () => dictation.listeners.delete(listener);
+    },
+  };
+});
+
+it("shows dictated words at the caret without adding them to the draft", async () => {
+  const drafts: string[] = [];
+  const editorRef = createRef<ComposerPromptEditorHandle>();
+  function DictatedComposer() {
+    const [value, setValue] = useState("Hello world");
+    return (
+      <ComposerPromptEditor
+        editorRef={editorRef}
+        value={value}
+        cursor={value.length}
+        contextRecords={new Map()}
+        skills={[]}
+        disabled={false}
+        placeholder=""
+        voiceLivePreviewOwnerKey={dictation.owner}
+        onChange={(next) => {
+          drafts.push(next);
+          setValue(next);
+        }}
+        onPaste={() => {}}
+      />
+    );
+  }
+  const hear = (preview: typeof dictation.preview) =>
+    act(async () => {
+      dictation.preview = preview;
+      for (const listener of dictation.listeners) listener();
+    });
+  await using _screen = await render(<DictatedComposer />);
+  const editor = page.getByTestId("composer-editor");
+  const words = () =>
+    [...document.querySelectorAll("[data-voice-word]")].map((word) => word.textContent?.trim());
+
+  await hear({ committed: "there", tentative: " big" });
+  expect(words()).toEqual(["there", "big"]);
+  expect(editor.element().textContent).toMatch(/^Hello there big\s+world$/);
+  expect(drafts).toEqual([]);
+
+  await userEvent.click(editor);
+  await userEvent.keyboard("{Control>}{End}{/Control}!");
+  await vi.waitFor(() => expect(drafts.at(-1)).toBe("Hello world!"));
+  expect(words()).toEqual(["there", "big"]);
+
+  await hear(null);
+  expect(words()).toEqual([]);
+  expect(editor.element().textContent).toBe("Hello world!");
+});
