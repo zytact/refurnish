@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ContextMenuItem } from "@t3tools/contracts";
+import type { ContextMenuItem } from "@t3tools/contracts/ipc";
 
 import {
   buildSidebarThreadMenuItems,
@@ -19,7 +19,6 @@ const baseState: ThreadActionMenuState = {
   isRegeneratingTitle: false,
   isRunning: false,
   hasCompletedRun: true,
-  confirmsDelete: true,
   supports: {
     settlement: true,
     autoSettleOptOut: true,
@@ -46,21 +45,21 @@ describe("buildThreadActionMenuItems", () => {
       const expected = reversed
         ? [
             "unpin",
-            "unsnooze",
             "unsettle",
-            "auto-settle",
+            "unsnooze",
             "rename",
             "regenerate-title",
+            "auto-settle",
             "archive",
             "delete",
           ]
         : [
             "pin",
-            "snooze",
             "settle",
-            "auto-settle",
+            "snooze",
             "rename",
             "regenerate-title",
+            "auto-settle",
             "archive",
             "delete",
           ];
@@ -96,6 +95,7 @@ describe("buildSidebarThreadMenuItems", () => {
       canShareWithGuest: true,
       canContinueElsewhere: true,
       canMoveWorkspace: true,
+      confirmsDelete: true,
     });
     const disabled = (list: ReadonlyArray<ContextMenuItem>): string[] =>
       list.flatMap((item) => [

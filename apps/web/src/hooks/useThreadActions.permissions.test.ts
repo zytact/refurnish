@@ -1,13 +1,11 @@
 import {
   AuthOrchestrationOperateScope,
   AuthSourceControlWriteScope,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
@@ -403,7 +401,7 @@ describe("thread action permissions", () => {
     await useThreadActions().confirmAndDeleteThread(target, "Archived release notes");
     expect(state.confirm).toHaveBeenCalledWith(
       expect.stringContaining('Delete thread "Archived release notes"?'),
-      { variant: "destructive", confirmLabel: "Delete" },
+      { variant: "destructive" },
     );
     expect(state.requests).toEqual([]);
   });
@@ -578,7 +576,7 @@ describe("thread action permissions", () => {
     expect(state.confirm).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining("Delete the worktree too?"),
-      { variant: "destructive", confirmLabel: "Delete" },
+      { variant: "destructive" },
     );
     expect(state.requests.map((request) => request.action)).toEqual([
       "delete",

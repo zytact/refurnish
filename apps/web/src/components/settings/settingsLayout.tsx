@@ -1,13 +1,15 @@
 import "./calmPages.css";
-import { SettingsGroup } from "./SettingsGroup";
+import { scopedSettingsAreMixed } from "@t3tools/client-runtime/scoped-settings";
+import { SETTINGS_ROW_DIVIDERS, SettingsGroup } from "./SettingsGroup";
 import { textDirection } from "../../textDirection";
-import { AuthSettingsWriteScope } from "@t3tools/contracts";
+import { AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import { isManagedSettingPath } from "@t3tools/contracts/managedPolicy";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { usePrimaryEnvironmentId, usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useServerConfigs } from "../../state/entities";
-import { InfoIcon, Undo2Icon } from "~/classicIcons";
-import { isManagedSettingPath, type ServerSettings } from "@t3tools/contracts";
-import { useGT } from "gt-react";
+import { InfoIcon, Undo2Icon } from "lucide-react";
+import { T, useGT } from "gt-react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   createContext,
@@ -24,6 +26,7 @@ import {
 import { cn } from "../../lib/utils";
 import { WorkspacePageContainer, type WorkspacePageWidth } from "../WorkspacePageContainer";
 import { Button } from "../ui/button";
+import { Spinner } from "../ui/spinner";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
@@ -34,7 +37,6 @@ import {
   overrideChangesField,
   type ProjectOverrideEntry,
   type ScopedSettingsTarget,
-  scopedSettingsAreMixed,
   scopedSettingsSource,
   type SettingField,
 } from "./scopedSettings";
@@ -195,7 +197,7 @@ export function SettingsSearchTarget({
 
 // Settings pickers reuse composer controls but match the bordered selects beside them.
 export const SETTINGS_PICKER_TRIGGER_CLASSNAME =
-  "min-w-0 max-w-none shrink-0 border-(--calm-page-line) bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
+  "min-w-0 max-w-none shrink-0 border-input bg-background font-normal text-foreground shadow-xs/5 hover:bg-accent/50 dark:bg-input/32 [&_svg[data-composer-control-chevron]]:stroke-[1.75] [&_svg[data-composer-control-chevron]]:opacity-70";
 
 export function PolicyTooltip({ children }: { readonly children: string }) {
   const gt = useGT();
@@ -218,19 +220,9 @@ export function PolicyTooltip({ children }: { readonly children: string }) {
   );
 }
 
-/** Section headings inside a settings page: a small muted label, never a second title. */
-export const SETTINGS_SECTION_HEADING_CLASSNAME =
-  "flex min-h-7 items-center gap-2 text-xs font-medium text-muted-foreground [&_svg]:size-3.5";
-
-/** The hairline that runs from a section heading to the end of the column. */
-export function SettingsSectionRule() {
-  return <span aria-hidden className="h-px min-w-4 flex-1 bg-(--calm-page-line)" />;
-}
-
 export function SettingsSection({
   title,
   hideTitle = false,
-  pageTitle = false,
   icon,
   titleAction,
   headerAction,
@@ -242,8 +234,6 @@ export function SettingsSection({
 }: Omit<ComponentPropsWithoutRef<"section">, "title"> & {
   title: ReactNode;
   hideTitle?: boolean;
-  /** The section titles its page (a provider's own step), so it keeps the page title's size. */
-  pageTitle?: boolean;
   icon?: ReactNode;
   titleAction?: ReactNode;
   headerAction?: ReactNode;
@@ -259,23 +249,17 @@ export function SettingsSection({
       {...sectionProps}
       ref={targetRef}
       tabIndex={sectionProps.id ? -1 : sectionProps.tabIndex}
-      className={cn(!hideTitle && "space-y-1", className)}
+      className={cn(!hideTitle && "space-y-2.5", className)}
     >
       {hideTitle ? (
         <h2 className="sr-only">{title}</h2>
       ) : (
         <div
           data-settings-scroll-target
-          className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 px-3 sm:px-4"
+          className="flex min-h-7 flex-wrap items-start justify-between gap-x-4 gap-y-1 px-3 sm:px-4"
         >
           <div className="flex min-w-0 items-center gap-1">
-            <h2
-              className={
-                pageTitle
-                  ? "flex min-h-7 items-center gap-2 text-sm font-medium text-foreground/95"
-                  : SETTINGS_SECTION_HEADING_CLASSNAME
-              }
-            >
+            <h2 className="flex min-h-7 items-center gap-2 text-base font-semibold text-foreground">
               {icon}
               <span dir={typeof title === "string" ? textDirection(title) : undefined}>
                 {title}
@@ -283,12 +267,11 @@ export function SettingsSection({
             </h2>
             {titleAction}
           </div>
-          {pageTitle ? <div className="min-w-0 flex-1" /> : <SettingsSectionRule />}
           {headerAction ? (
             <div className="flex min-h-7 min-w-7 items-center justify-end">{headerAction}</div>
           ) : null}
           {description ? (
-            <p className="w-full text-xs text-muted-foreground">{description}</p>
+            <p className="w-full text-xs text-muted-foreground empty:hidden">{description}</p>
           ) : null}
         </div>
       )}
@@ -309,12 +292,14 @@ export function SettingsUnavailableGroup({
   if (message === undefined) return children;
 
   return (
-    <div className="border-(--calm-page-line) bg-muted/20 py-1.5">
+    <div className="border-border/60 bg-muted/20 py-1.5">
       <div className="flex items-start gap-2 px-3 py-2 text-xs leading-relaxed text-muted-foreground sm:px-4">
         <InfoIcon className="mt-0.5 size-3.5 shrink-0 text-warning" />
         <p>{message}</p>
       </div>
-      <div className="[&_h3]:opacity-64 [&_p]:opacity-64">{children}</div>
+      <div className={cn(SETTINGS_ROW_DIVIDERS, "[&_h3]:opacity-64 [&_p]:opacity-64")}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -509,6 +494,8 @@ export function SettingsRow({
         environments={context.connectedEnvironments}
         keys={settingKeys}
         field={settingField}
+        // Actions save together with their shortcuts, on their own page.
+        canApplyToAll={writable && !settingKeys.includes("defaultProjectScripts")}
         overridingProjects={overridingProjects}
         {...(canWriteSettings
           ? {
@@ -535,7 +522,7 @@ export function SettingsRow({
       <div className="flex flex-col gap-3 @min-[32rem]/settings-row:grid @min-[32rem]/settings-row:grid-cols-[minmax(0,1fr)_auto] @min-[32rem]/settings-row:items-center @min-[32rem]/settings-row:gap-8">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-h-5 items-center gap-1.5">
-            <h3 id={titleId} className="min-w-0 text-inbox-title font-medium text-foreground">
+            <h3 id={titleId} className="min-w-0 text-sm font-medium text-foreground">
               {title}
             </h3>
             {renderedReset ? (
@@ -558,21 +545,16 @@ export function SettingsRow({
             ) : null}
           </div>
           {description ? (
-            <p
-              data-settings-row-description=""
-              className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground"
-            >
+            <p className="max-w-2xl text-pretty text-xs leading-normal text-muted-foreground">
               {description}
             </p>
           ) : null}
           {renderedStatus ? (
-            <div data-settings-row-status="" className="pt-0.5 text-xs text-muted-foreground">
-              {renderedStatus}
-            </div>
+            <div className="pt-0.5 text-xs text-muted-foreground">{renderedStatus}</div>
           ) : null}
         </div>
         {renderedControl ? (
-          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:min-w-45 @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-45">
+          <div className="flex w-full min-w-0 shrink-0 items-center gap-2 @min-[32rem]/settings-row:w-auto @min-[32rem]/settings-row:justify-end @min-[32rem]/settings-row:[&_[data-slot=select-trigger]]:min-w-40">
             {renderedControl}
           </div>
         ) : null}
@@ -636,7 +618,7 @@ export function useSettingsControlLock({
     context !== null && (context.scope.kind === "project" || context.scope.kind === "checkout");
   const scopedKeys = settingKeys.filter(isProjectScopedSettingKey);
   const environmentWide = isProjectScope && serverScoped && scopedKeys.length === 0;
-  const deviceReadOnly = isProjectScope && devicePreference;
+  const deviceReadOnly = isProjectScope && devicePreference && !context.deviceOnly;
   const unavailable =
     serverScoped &&
     (!canWriteSettings ||
@@ -660,12 +642,14 @@ export function useSettingsControlLock({
       ? gt`Managed by ${{ organization: managedBy }}.`
       : unavailable
         ? !(context ? context.connectedEnvironments.length > 0 : primarySettingsAvailable)
-          ? context && (context.environments.length > 0 || primarySettingsAvailable)
-            ? gt`Reconnect the selected environment to change this setting.`
-            : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE
+          ? context?.configPending
+            ? gt`Loading…`
+            : context && (context.environments.length > 0 || primarySettingsAvailable)
+              ? gt`Reconnect the selected environment to change this setting.`
+              : PRIMARY_SETTINGS_UNAVAILABLE_MESSAGE
           : lackingPermissionMessage()
         : environmentWide
-          ? gt`Environment-wide setting. Select an environment to change it.`
+          ? gt`Environment-wide setting. Select All projects to change it.`
           : deviceReadOnly
             ? gt`Saved on this device. Select All projects to change it.`
             : undefined);
@@ -761,12 +745,25 @@ export function SettingResetButton({
   );
 }
 
+/** Shown while the selected environment is connecting or its server config is still arriving. */
+export function SettingsLoadingNotice() {
+  return (
+    <p role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+      <Spinner size="sm" tone="muted" aria-hidden />
+      <T>Loading…</T>
+    </p>
+  );
+}
+
 export function SettingsPageContainer({
+  banner,
   children,
   className,
   width = "readable",
   searchTargetFallbacks,
 }: {
+  /** Goes above the scope sentence. */
+  banner?: ReactNode;
   children: ReactNode;
   className?: string;
   width?: WorkspacePageWidth;
@@ -798,13 +795,8 @@ export function SettingsPageContainer({
         className="topbar-scroll-fade scrollbar-gutter-both flex-1 overflow-y-auto"
         data-settings-page-scroll
       >
-        {/* Settings is one narrow column; only a page that asks for room grows past it. Its
-            inset and top match the settings list's, so a step's first row starts where the
-            list's did. */}
-        <WorkspacePageContainer
-          width={width}
-          className={cn("gap-8 px-4 pt-2 sm:px-4", width === "readable" && "max-w-2xl", className)}
-        >
+        <WorkspacePageContainer width={width} className={cn("gap-8", className)}>
+          {banner}
           <SettingsScopeSentence />
           {children}
         </WorkspacePageContainer>

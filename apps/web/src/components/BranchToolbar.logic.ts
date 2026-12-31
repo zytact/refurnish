@@ -1,10 +1,6 @@
-import {
-  type EnvironmentId,
-  type EnvironmentMachineKind,
-  type VcsRef,
-  type ProjectId,
-  type WorktreeSubmodules,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, WorktreeSubmodules } from "@t3tools/contracts/environment";
+import type { VcsRef } from "@t3tools/contracts/git";
 import { gitCommandErrorDetail, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ThreadStructureRuntime } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
@@ -33,7 +29,7 @@ export interface EnvironmentOption {
 
 /** "Add to another machine" stays muted until hovered: easy to find, quieter than the machines. */
 export const ADD_TO_MACHINE_LABEL_CLASS =
-  "flex min-w-0 items-center gap-2 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
+  "flex min-w-0 items-center gap-1.5 opacity-55 in-data-highlighted:opacity-100 in-data-popup-open:opacity-100";
 
 export const EnvMode = Schema.Literals(["local", "worktree"]);
 export type EnvMode = typeof EnvMode.Type;
@@ -90,8 +86,16 @@ export function shouldShowComposerContextStrip(input: {
   isDraftHeroState: boolean;
   persistInActiveThreads: boolean;
   hasActiveProject: boolean;
+  workspaceModesOffered: boolean;
+  showEnvironmentIndicator: boolean;
 }): boolean {
-  return input.hasActiveProject && (input.isDraftHeroState || input.persistInActiveThreads);
+  // A new thread always shows the strip, since it names the permissions the first send uses.
+  return (
+    input.hasActiveProject &&
+    (input.isDraftHeroState ||
+      (input.persistInActiveThreads &&
+        (input.workspaceModesOffered || input.showEnvironmentIndicator)))
+  );
 }
 
 // Hysteresis prevents labels and icons from flapping at the width boundary.
@@ -231,14 +235,14 @@ export function resolveBranchToolbarValue(input: {
   envMode: EnvMode;
   activeWorktreePath: string | null;
   activeThreadBranch: string | null;
-  /** `null` when the checkout has a detached HEAD, `undefined` until its status is known. */
-  currentGitBranch: string | null | undefined;
+  /** From `resolveCheckoutBranch`: `null` when the checkout has a detached HEAD. */
+  currentGitBranch: string | null;
 }): string | null {
   const { envMode, activeWorktreePath, activeThreadBranch, currentGitBranch } = input;
   if (envMode === "worktree" && !activeWorktreePath) {
-    return activeThreadBranch ?? currentGitBranch ?? null;
+    return activeThreadBranch ?? currentGitBranch;
   }
-  return currentGitBranch === undefined ? activeThreadBranch : currentGitBranch;
+  return currentGitBranch;
 }
 
 export interface BranchHold {
@@ -246,7 +250,7 @@ export interface BranchHold {
   readonly environmentId: EnvironmentId;
   /**
    * Each checkout the thread can show before it catches up, with the branch its status reported
-   * before the switch. A move from a worktree to the project root lists both.
+   * before the switch. A draft's move from a worktree to the project root lists both.
    */
   readonly checkouts: ReadonlyArray<{ readonly cwd: string; readonly replaces: string | null }>;
 }
@@ -271,23 +275,11 @@ export function isBranchHoldCurrent(
   );
 }
 
-/**
- * The base a New worktree thread gets without the user picking one. Only a listed ref qualifies:
- * during a clone the status names an unborn HEAD that no ref backs.
- */
-export function resolveDefaultWorktreeBaseBranch(
-  refs: ReadonlyArray<Pick<VcsRef, "name" | "isDefault" | "current">>,
-): string | null {
-  return (refs.find((ref) => ref.isDefault) ?? refs.find((ref) => ref.current))?.name ?? null;
-}
-
 export function resolveBranchTriggerLabel(
   input: {
     activeWorktreePath: string | null;
     effectiveEnvMode: EnvMode;
     resolvedActiveBranch: string | null;
-    /** Nothing has said yet which branch the checkout is on. */
-    branchPending: boolean;
     resolvedActiveBranchIsRemote: boolean | null;
     startFromOrigin: boolean;
   },
@@ -297,13 +289,10 @@ export function resolveBranchTriggerLabel(
     activeWorktreePath,
     effectiveEnvMode,
     resolvedActiveBranch,
-    branchPending,
     resolvedActiveBranchIsRemote,
     startFromOrigin,
   } = input;
   if (!resolvedActiveBranch) {
-    // Blank for a moment, rather than asking for a pick the status is about to answer.
-    if (branchPending) return "";
     return resolve(msg("Select ref"));
   }
   if (effectiveEnvMode === "worktree" && !activeWorktreePath) {
@@ -339,16 +328,20 @@ export function resolveLocalCheckoutBranchMismatch(input: {
 }
 
 /**
- * Keeps a picked ref's worktree claim only when a read in that worktree finds it checked out.
- * `freshRead` is `null` when the read failed.
+ * Keeps a picked ref's worktree claim only when a read in that worktree still finds it held
+ * there: checked out, or being rebased or bisected. `freshRead` is `null` when the read failed.
  */
 export function resolveConfirmedSelectedRef(
   listedRef: VcsRef,
   freshRead: { readonly refs: ReadonlyArray<VcsRef> } | null,
 ): VcsRef {
   const checkedOut =
-    freshRead?.refs.some((ref) => ref.name === listedRef.name && !ref.isRemote && ref.current) ??
-    false;
+    freshRead?.refs.some(
+      (ref) =>
+        ref.name === listedRef.name &&
+        !ref.isRemote &&
+        (ref.current || ref.worktreePath === listedRef.worktreePath),
+    ) ?? false;
   return checkedOut ? listedRef : { ...listedRef, worktreePath: null };
 }
 

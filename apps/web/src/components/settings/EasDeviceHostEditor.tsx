@@ -4,14 +4,13 @@ import { type M, msg, T, useGT, useMessages, type Msg } from "gt-react";
 import { useId, useRef, useState } from "react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DeviceEasAccount, EasDeviceHostConfig } from "@t3tools/contracts/device";
 import {
   isSecretReference,
-  type DeviceEasAccount,
-  type EasDeviceHostConfig,
-  type EnvironmentId,
   type SettingsSecretValue,
-} from "@t3tools/contracts";
-import { XIcon } from "~/classicIcons";
+} from "@t3tools/contracts/settingsSecretValue";
+import { XIcon } from "lucide-react";
 
 import { deviceEasAccountCheck, deviceEnvironment } from "../../state/device";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -272,7 +271,7 @@ export function EasDeviceHostEditor(props: {
                 ) : null}
               </div>
             </div>
-            <div className="flex items-center justify-between gap-3 rounded-lg border border-(--calm-page-line) px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-border/60 px-3 py-2.5">
               <p role="status" className="min-w-0 text-xs text-muted-foreground">
                 {account.status === "signed-in"
                   ? m(

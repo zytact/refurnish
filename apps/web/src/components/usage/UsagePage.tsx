@@ -1,11 +1,11 @@
 import "./UsagePane.css";
+import type { EnvironmentUsageStatus } from "@t3tools/client-runtime/state/usage-selection";
+import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
 
 import { useAtomValue } from "@effect/atom-react";
-import {
-  USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
-  type UsageProviderKind,
-} from "@t3tools/contracts";
+import { USAGE_CONTRACT_VERSION } from "@t3tools/contracts/usage";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type UsageProviderKind } from "@t3tools/contracts/usage";
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { environmentIdsKey, refreshUsageLimits } from "@t3tools/client-runtime/state/usage";
 import {
@@ -41,7 +41,7 @@ import { isModelPickerOpen } from "../../modelPickerVisibility";
 import { registerCommands } from "../../shortcuts/dispatcher";
 import { environmentPresentations } from "../../state/presentation";
 import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
-import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import { useUsage } from "../../state/usage";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { resolveHour12 } from "../../timestampFormat";
 import { ProjectPinButton } from "../ProjectPinButton";
@@ -60,7 +60,7 @@ import { ScrollArea } from "../ui/scroll-area";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { WorkspacePageHeader } from "../WorkspacePageHeader";
-import { UsageAccessQuestion, type UsageAccessPrompt } from "./UsageAccessDialog";
+import { UsageAccessQuestion } from "./UsageAccessDialog";
 import { UsageMeters } from "./UsageMeters";
 import { UsagePriceOverrides } from "./UsagePriceOverrides";
 import { UsageSpend } from "./UsageSpend";

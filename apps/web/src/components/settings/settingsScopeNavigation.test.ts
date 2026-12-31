@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ScheduledTaskId } from "@t3tools/contracts";
+import { EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   createMemoryHistory,
   createRootRoute,
@@ -91,6 +92,29 @@ describe("settings scope navigation", () => {
   it.each(["/settings", "/settings/"])("keeps %s as the settings list", (pathname) => {
     const location = { pathname, hash: "" } as ParsedLocation;
     expect(() => redirectSettingsEntry({ location })).not.toThrow();
+  });
+
+  it("sends a root settings link to the page that holds its anchor", async () => {
+    const root = createRootRoute();
+    const settings = createRoute({
+      getParentRoute: () => root,
+      path: "settings",
+      beforeLoad: redirectSettingsEntry,
+    });
+    const router = createRouter({
+      routeTree: root.addChildren([
+        settings.addChildren(
+          ["general", "access"].map((path) =>
+            createRoute({ getParentRoute: () => settings, path }),
+          ),
+        ),
+      ]),
+      history: createMemoryHistory({ initialEntries: ["/settings/access"] }),
+    });
+    await router.navigate({ href: "/settings#authorized-clients" });
+    expect(router.state.redirect?.options.href).toBe("/settings/general#authorized-clients");
+    await router.navigate({ href: "/settings/general#authorized-clients" });
+    expect(router.state.redirect?.options.href).toBe("/settings/access#authorized-clients");
   });
 
   it("clears a checkout when selecting all environments and all projects", async () => {

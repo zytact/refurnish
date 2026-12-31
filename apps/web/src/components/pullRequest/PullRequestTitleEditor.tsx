@@ -1,5 +1,6 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, PullRequestDetail, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestDetail, PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { useMessages, msg, T, useGT, select } from "gt-react";
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -79,7 +80,7 @@ export function PullRequestTitleEditor({
         <SharedTooltipTrigger
           render={
             <h1
-              className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-title font-strong text-ink"
+              className="line-clamp-2 min-w-0 flex-1 wrap-anywhere text-base font-semibold leading-snug"
               dir={textDirection(detail.title)}
             >
               {detail.title}

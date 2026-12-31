@@ -27,7 +27,9 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { requestCustomSnooze } from "../customSnoozeDialogStore";
-import type { ProjectIconColor, ScopedProjectRef, ThreadGroup } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { T, useGT, useMessages } from "gt-react";
 import {
   AlarmClockOffIcon,

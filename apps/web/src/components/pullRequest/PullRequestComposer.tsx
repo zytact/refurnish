@@ -1,6 +1,7 @@
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@t3tools/contracts";
-import { MessageSquareIcon, Trash2Icon, XIcon } from "~/classicIcons";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestDetailView, PullRequestRef } from "@t3tools/contracts/pullRequest";
+import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { T, useGT, plural, part, select } from "gt-react";
 import { useRef, useState } from "react";
 
@@ -84,7 +85,7 @@ export function PullRequestComposer({
     >
       {open ? <OpenPopupRegistration /> : null}
       <PopoverTrigger
-        render={<Button size="icon-lg" variant="glass" />}
+        render={<Button size="icon" variant="glass" />}
         aria-label={
           pendingComments.length > 0
             ? gt`${plural(
@@ -127,7 +128,7 @@ export function PullRequestComposer({
                 )}`
         }
       >
-        <MessageSquareIcon className="size-5" />
+        <MessageSquareIcon className="size-4" />
         {pendingComments.length > 0 ? (
           <span
             aria-hidden

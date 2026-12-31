@@ -1,9 +1,6 @@
 import { useAtomCommand } from "~/state/use-atom-command";
-import type {
-  EnvironmentId,
-  PullRequestRef,
-  PullRequestReviewerCandidate,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestReviewerCandidate } from "@t3tools/contracts/pullRequest";
 import {
   hostReviewerQuery,
   reviewerCandidateView,
@@ -16,7 +13,7 @@ import {
   selectionChanges,
   toggleSelection,
 } from "@t3tools/client-runtime/pull-request-selection";
-import { CheckIcon, UserPlusIcon } from "~/classicIcons";
+import { CheckIcon, UserPlusIcon } from "lucide-react";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 

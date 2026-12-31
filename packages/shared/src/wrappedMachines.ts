@@ -1,6 +1,10 @@
-import type { EnvironmentId } from "@t3tools/contracts";
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
-import { USAGE_CONTRACT_VERSION, UsageProviderKind, type UsageSummary } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import {
+  USAGE_CONTRACT_VERSION,
+  UsageProviderKind,
+  type UsageSummary,
+} from "@t3tools/contracts/usage";
 import type { WrappedHistory } from "@t3tools/contracts/wrapped";
 import * as Schema from "effect/Schema";
 

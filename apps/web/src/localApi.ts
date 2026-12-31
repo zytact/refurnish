@@ -1,27 +1,26 @@
-import type { ContextMenuItem, ContextMenuSource, LocalApi } from "@t3tools/contracts";
+import type {
+  ConfirmDialogOptions,
+  ContextMenuItem,
+  ContextMenuSource,
+  LocalApi,
+} from "@t3tools/contracts/ipc";
 import { getMessages, msg } from "gt-react";
 
-import { isWebUrl } from "./browser/webUrl";
-import { requestConfirmDialog, type AppConfirmDialogOptions } from "./confirmDialog";
+import { isWebUrl } from "@t3tools/shared/url";
+import { requestConfirmDialog } from "./confirmDialog";
 import { dismissContextMenu, showContextMenuFallback } from "./contextMenuFallback";
 import { readBrowserClientSettings, writeBrowserClientSettings } from "./clientPersistenceStorage";
 
-export interface AppLocalApi extends LocalApi {
-  readonly dialogs: Omit<LocalApi["dialogs"], "confirm"> & {
-    readonly confirm: (message: string, options?: AppConfirmDialogOptions) => Promise<boolean>;
-  };
-}
+let cachedApi: LocalApi | undefined;
 
-let cachedApi: AppLocalApi | undefined;
-
-export function createLocalApi(): AppLocalApi {
+export function createLocalApi(): LocalApi {
   return {
     dialogs: {
       pickFolder: async (options) => {
         if (!window.desktopBridge) return null;
         return window.desktopBridge.pickFolder(options);
       },
-      confirm: async (message, options) => {
+      confirm: async (message, options?: ConfirmDialogOptions) => {
         return requestConfirmDialog(message, options) ?? false;
       },
     },
@@ -64,12 +63,10 @@ export function createLocalApi(): AppLocalApi {
         items: readonly ContextMenuItem<T>[],
         position?: { x: number; y: number },
         source?: ContextMenuSource,
+        options?: { minWidth: number },
       ): Promise<T | null> => {
         const m = await getMessages();
-        if (window.desktopBridge && window.desktopBridge.getClientPlatform() !== "darwin") {
-          return window.desktopBridge.showContextMenu(items, position, source) as Promise<T | null>;
-        }
-        return showContextMenuFallback(items, position, source, m);
+        return showContextMenuFallback(items, position, source, m, options?.minWidth);
       },
       close: async () => {
         dismissContextMenu();
@@ -92,7 +89,7 @@ export function createLocalApi(): AppLocalApi {
   };
 }
 
-export function readLocalApi(): AppLocalApi | undefined {
+export function readLocalApi(): LocalApi | undefined {
   if (typeof window === "undefined") return undefined;
   if (cachedApi) return cachedApi;
 
@@ -100,7 +97,7 @@ export function readLocalApi(): AppLocalApi | undefined {
   return cachedApi;
 }
 
-export function ensureLocalApi(): AppLocalApi {
+export function ensureLocalApi(): LocalApi {
   const api = readLocalApi();
   if (!api) {
     throw new Error("Local API not found");

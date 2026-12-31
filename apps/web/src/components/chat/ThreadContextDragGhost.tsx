@@ -1,4 +1,4 @@
-import { MessagesSquareIcon } from "~/classicIcons";
+import { MessagesSquareIcon } from "lucide-react";
 import { createPortal } from "react-dom";
 
 import { textDirection } from "~/textDirection";

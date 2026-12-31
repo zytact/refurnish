@@ -2,11 +2,9 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import type {
-  ManagedPolicySummary,
-  ProviderRuntimeModeLimit,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProviderRuntimeModeLimit } from "@t3tools/contracts/server";
 import { mSource, msg, type Msg } from "gt-react";
 import type { MessageResolver } from "~/i18n/messages";
 import {
@@ -15,7 +13,7 @@ import {
   PenLineIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 
 export const runtimeModeConfig: Record<
   RuntimeMode,

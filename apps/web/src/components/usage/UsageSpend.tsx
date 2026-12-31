@@ -1,4 +1,5 @@
-import type { UsageBucket, UsageProviderKind } from "@t3tools/contracts";
+import type { UsageBucket } from "@t3tools/contracts/usage";
+import type { UsageProviderKind } from "@t3tools/contracts/usage";
 import {
   formatCount,
   formatDayShort,
@@ -18,7 +19,10 @@ import { T, useGT, useLocale, useMessages, Var, plural, part } from "gt-react";
 import { useId, useState } from "react";
 
 import { InfoIcon } from "~/classicIcons";
-import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
+import {
+  mergeAnsweredUsage,
+  type EnvironmentUsageStatus,
+} from "@t3tools/client-runtime/state/usage-selection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { Button, InlineButton } from "../ui/button";

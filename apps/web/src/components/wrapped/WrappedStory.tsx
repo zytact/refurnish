@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { observeResize } from "~/lib/observeResize";
+import { isKeyForDialog } from "~/lib/openModal";
 
 import { Button } from "../ui/button";
 import * as format from "./format";
@@ -61,9 +62,6 @@ const slideVars = (look: SlideLook, vp: Vp) =>
     "--background": "var(--hg-bg)",
     "--secondary": "color-mix(in srgb,var(--hg-bg) 84%,var(--hg-chrome))",
     "--contrast-secondary-foreground": "var(--hg-chrome)",
-    "--contrast-foreground": "var(--hg-chrome)",
-    "--fill-hover": "var(--secondary)",
-    "--fill-active": "color-mix(in srgb,var(--hg-bg) 76%,var(--hg-chrome))",
     "--contrast-ring": "var(--hg-chrome)",
     "--control-radius": "10px",
   });
@@ -183,16 +181,18 @@ export function WrappedStory({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- arrow, space and escape keys work wherever focus is
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       // The command palette and other dialogs open over the story and keep their own keys.
-      if ((event.target as Element).closest?.('[role="dialog"]')) return;
-      if (event.key === "Escape") close();
-      else if (event.key === "ArrowRight") step(1);
+      if (isKeyForDialog(event)) return;
+      if (event.key === "Escape") {
+        if (!event.repeat) close();
+      } else if (event.key === "ArrowRight") step(1);
       else if (event.key === "ArrowLeft") step(-1);
       else if (event.key === " ") {
         // A control reached with Tab keeps its own Space.
         if (document.activeElement?.closest("button, a[href], input, select, textarea")) return;
-        toggle();
+        if (!event.repeat) toggle();
       } else return;
       event.preventDefault();
       event.stopPropagation();

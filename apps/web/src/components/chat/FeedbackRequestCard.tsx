@@ -1,5 +1,5 @@
 import { T, msg, useMessages } from "gt-react";
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   feedbackCardPreview,
   feedbackConversationHint,
@@ -14,12 +14,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type {
-  AgentFeedbackPreview,
-  EnvironmentId,
-  OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
-import { CheckIcon, ChevronDownIcon, LockIcon, MessageSquareIcon, MinusIcon } from "~/classicIcons";
+import type { AgentFeedbackPreview } from "@t3tools/contracts/agentFeedback";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import { CheckIcon, ChevronDownIcon, LockIcon, MessageSquareIcon, MinusIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 
@@ -36,8 +34,6 @@ export function FeedbackRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly item: FeedbackRequestItem;
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
-  /** Drops the card chrome: the activity pill frames it like a question. */
-  readonly inPill?: boolean;
 }) {
   const m = useMessages();
   const { item } = props;
@@ -72,21 +68,13 @@ export function FeedbackRequestCard(props: {
       </Collapsible>
     );
   }
-  return (
-    <PendingFeedbackRequest
-      environmentId={props.environmentId}
-      item={item}
-      inPill={props.inPill ?? false}
-    />
-  );
+  return <PendingFeedbackRequest environmentId={props.environmentId} item={item} />;
 }
 
 function PendingFeedbackRequest(props: {
   readonly environmentId: EnvironmentId;
   readonly item: FeedbackRequestItem;
-  readonly inPill: boolean;
 }) {
-  const { inPill } = props;
   const m = useMessages();
   const answer = useAtomCommand(serverEnvironment.answerFeedbackRequest, {
     label: "answer feedback request",
@@ -119,64 +107,27 @@ function PendingFeedbackRequest(props: {
       setSubmitting(false);
     });
     if (result._tag === "Success" || isAtomCommandInterrupted(result)) return;
-    pipe(
+    Function.pipe(
       squashAtomCommandFailure(result),
       (failure) => feedbackRequestFailureMessage(failure, m),
       setError,
     );
   };
   const disabled = submitting || !canAnswer;
-  // The pill styles its actions like a question's, the main one last.
-  const decline = (
-    <Button
-      type="button"
-      variant="ghost-muted"
-      data-activity={inPill ? "decline" : undefined}
-      disabled={disabled}
-      onClick={() => void send("decline")}
-    >
-      <T>Don't send</T>
-    </Button>
-  );
 
   return (
     <section
       data-v2-item-type={props.item.type}
       aria-label={m(TITLE)}
-      className={
-        inPill
-          ? "flex min-w-0 flex-col px-1 pt-0.5 pb-1"
-          : "flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
-      }
+      className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
     >
-      <div
-        className={
-          inPill
-            ? "flex min-w-0 items-start py-1.5"
-            : "flex min-h-9 min-w-0 items-center gap-2 px-2.5 pb-1"
-        }
-      >
-        {/* The pill's summary carries the icon. */}
-        {inPill ? null : (
-          <MessageSquareIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
-        )}
-        <h3
-          className={
-            inPill
-              ? "min-w-0 flex-1 ps-2 text-sm/5 font-medium wrap-anywhere text-foreground/95"
-              : "min-w-0 flex-1 text-sm font-medium text-foreground"
-          }
-        >
+      <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 pb-1">
+        <MessageSquareIcon aria-hidden className="size-4 shrink-0 text-icon-muted" />
+        <h3 className="min-w-0 flex-1 text-sm font-medium text-foreground">
           <T>Send this report to the T3 team?</T>
         </h3>
       </div>
-      <div
-        className={
-          inPill
-            ? "flex min-w-0 flex-col gap-2 px-1"
-            : "flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5"
-        }
-      >
+      <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
         <p className="min-w-0 px-1 text-xs text-muted-foreground">
           <T>This is everything that leaves your machine. Nothing is sent unless you press Send.</T>
         </p>
@@ -211,16 +162,17 @@ function PendingFeedbackRequest(props: {
           </p>
         ) : null}
         <div className="flex flex-wrap items-center justify-end gap-1">
-          {inPill ? decline : null}
-          <Button
-            type="button"
-            data-activity={inPill ? "submit" : undefined}
-            disabled={disabled}
-            onClick={() => void send("send")}
-          >
+          <Button type="button" disabled={disabled} onClick={() => void send("send")}>
             <T>Send</T>
           </Button>
-          {inPill ? null : decline}
+          <Button
+            type="button"
+            variant="ghost-muted"
+            disabled={disabled}
+            onClick={() => void send("decline")}
+          >
+            <T>Don't send</T>
+          </Button>
         </div>
       </div>
     </section>

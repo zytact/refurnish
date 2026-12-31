@@ -1,5 +1,5 @@
 import { mSource, msg } from "gt-react";
-import { EraserIcon } from "~/classicIcons";
+import { EraserIcon } from "lucide-react";
 
 import type { MessageResolver } from "../../i18n/messages";
 
@@ -13,7 +13,6 @@ export function freshSessionBannerItem(
   return {
     id: "fresh-session",
     variant: "info",
-    passive: true,
     icon: <EraserIcon />,
     title: resolve(msg("Your next message starts a fresh session")),
     description: resolve(msg("The agent won't see earlier messages in this thread.")),

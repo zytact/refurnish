@@ -1,7 +1,7 @@
-import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts";
-import type { AsyncResult } from "effect/reactivity";
+import { trimAsciiWhitespace, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT, useMessages, plural, part } from "gt-react";
-import { ChevronDownIcon, GitBranchIcon } from "~/classicIcons";
+import { ChevronDownIcon, GitBranchIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 
 import { usePaginatedBranches } from "../state/queries";
@@ -89,7 +89,6 @@ export function WorktreeBaseBranchPicker({
       activeWorktreePath: null,
       effectiveEnvMode: "worktree",
       resolvedActiveBranch: value || null,
-      branchPending: false,
       resolvedActiveBranchIsRemote: selectedRef ? selectedRef.isRemote === true : null,
       startFromOrigin,
     },
@@ -111,19 +110,15 @@ export function WorktreeBaseBranchPicker({
   const total = branches.data?.totalCount ?? 0;
   const statusText =
     branches.error ??
-    (branches.isLoadingFirstPage
-      ? gt`Loading refs...`
-      : branches.isFetchingNextPage
-        ? gt`Loading more refs...`
-        : hasNextPage
-          ? gt`${plural(
-              { total },
-              {
-                one: part`Showing ${{ shown }} of ${{ total }} refs`,
-                other: part`Showing ${{ shown }} of ${{ total }} refs`,
-              },
-            )}`
-          : null);
+    (hasNextPage
+      ? gt`${plural(
+          { total },
+          {
+            one: part`Showing ${{ shown }} of ${{ total }} refs`,
+            other: part`Showing ${{ shown }} of ${{ total }} refs`,
+          },
+        )}`
+      : null);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
     if (!next) setQuery("");

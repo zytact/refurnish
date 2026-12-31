@@ -1,13 +1,12 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
-  EnvironmentId,
-  type ProviderInstanceId,
-  type ServerProvider,
   type ServerProviderUsageLimits,
   type ServerProviderUsageWindow,
   type UsageLimitSourceSnapshots,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
 import {
-  antigravityWindowCoversModel,
   collectLimitAccounts,
   collectLimitPools,
   collectProviderUsageLimits,
@@ -218,4 +217,18 @@ export function tightestLimit(
     if (tightest === null || reading.left < tightest.left) tightest = reading;
   }
   return tightest;
+}
+
+function antigravityWindowCoversModel(
+  provider: ServerProvider,
+  windowId: string,
+  model: string,
+): boolean {
+  // A saved default is an alias of the model the instance advertises as its default.
+  const slug = provider.models.find((entry) => entry.aliases?.includes(model))?.slug ?? model;
+  const family = slug.match(/^(gemini|claude|gpt)-/)?.[1];
+  const pool = windowId.match(/^(gemini|3p)-/)?.[1];
+  return (
+    pool === undefined || family === undefined || (pool === "gemini") === (family === "gemini")
+  );
 }

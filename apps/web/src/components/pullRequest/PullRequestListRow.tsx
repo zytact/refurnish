@@ -2,7 +2,7 @@ import type {
   PullRequestActor,
   PullRequestMergeability,
   PullRequestState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -21,7 +21,7 @@ export const PULL_REQUEST_ROW_CLASS =
   "group/pr-row flex w-full items-center gap-2 rounded-md py-1 pr-1 text-left";
 
 export const PULL_REQUEST_PAGE_ROW_CLASS =
-  "min-w-0 flex-1 cursor-pointer rounded-lg px-3 py-2.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
+  "min-w-0 flex-1 cursor-pointer px-3 py-2.5 focus-visible:outline-hidden focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring";
 
 export const PULL_REQUEST_ROW_NUMBER_CLASS =
   "shrink-0 font-mono text-xs tabular-nums text-muted-foreground";
@@ -45,16 +45,14 @@ export function PullRequestRowGlyph({
     <span className={cn("flex w-4 shrink-0 flex-col items-center gap-0.5", className)}>
       <span className="relative inline-flex">
         <PullRequestStateGlyph state={state} isDraft={isDraft} />
-        {/* Offset the wrapper to keep the badge-sized tooltip trigger anchored. This frontend's
-            triangle has no fill of its own, so the disc behind it keeps the state mark from
-            showing through. */}
-        <span className="absolute -right-1.5 -bottom-1.5 inline-flex rounded-full bg-background p-px empty:hidden">
+        {/* Offset the wrapper to keep the badge-sized tooltip trigger anchored. */}
+        <span className="absolute -right-1 -bottom-1 inline-flex">
           <PullRequestConflictGlyph
             state={state}
             isDraft={isDraft}
             {...(mergeability === undefined ? {} : { mergeability })}
             {...(baseBranch === undefined ? {} : { baseBranch })}
-            className="size-3"
+            className="size-3 fill-background [stroke-width:2.5]"
           />
         </span>
       </span>
@@ -69,6 +67,7 @@ export function PullRequestRowLines({
   status,
   signals,
   meta,
+  metaClassName,
   metaStatus,
   updatedAt,
   layout = "panel",
@@ -78,7 +77,8 @@ export function PullRequestRowLines({
   status?: ReactNode;
   signals?: ReactNode;
   meta?: ReactNode;
-  /** Right of a page row's second line, before the time: what the item is waiting on. */
+  metaClassName?: string;
+  /** Right of the second line, before the time: what the pull request is waiting on. */
   metaStatus?: ReactNode;
   updatedAt?: string | null | undefined;
   /** Page rows read title first with the number after it; narrow panels lead with the number. */
@@ -90,18 +90,17 @@ export function PullRequestRowLines({
       <span
         className={cn(
           "flex min-w-0 items-center gap-1.5",
-          // A narrow list gives the title its own line or two; the number and counts follow it.
+          // A narrow list gives the title its own line or two; the number and signals follow it.
           page &&
-            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-0.5 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-0.5",
+            "@max-md/issue-list:flex-wrap @max-md/issue-list:gap-y-1 @max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
         )}
       >
         {page ? null : number}
         <span
           className={cn(
-            "min-w-0 truncate",
-            page
-              ? "text-body text-ink @max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere"
-              : "text-sm",
+            "min-w-0 truncate text-sm",
+            page &&
+              "@max-md/issue-list:w-full @max-md/issue-list:line-clamp-2 @max-md/issue-list:whitespace-normal @max-md/issue-list:wrap-anywhere @max-md/pr-list:w-full @max-md/pr-list:line-clamp-2 @max-md/pr-list:whitespace-normal @max-md/pr-list:wrap-anywhere",
           )}
           dir={textDirection(title)}
         >
@@ -112,53 +111,29 @@ export function PullRequestRowLines({
           <span className="flex shrink-0 items-center gap-1 text-2xs">{signals}</span>
         ) : null}
         {status ? (
-          <span
-            className={cn("ml-auto flex shrink-0 items-center gap-1.5 text-2xs", page && "pl-2")}
-          >
-            {status}
-          </span>
+          <span className="ml-auto flex shrink-0 items-center gap-1.5 text-2xs">{status}</span>
         ) : null}
       </span>
       <span
         className={cn(
-          "flex min-w-0 items-center gap-1.5 overflow-hidden",
-          // The status keeps its words: when both do not fit, it takes a line of its own.
-          page
-            ? "mt-0.5 flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink-muted"
-            : "text-2xs text-muted-foreground",
+          "flex min-w-0 items-center gap-1.5 overflow-hidden text-2xs text-muted-foreground",
+          metaStatus && "@max-md/pr-list:flex-wrap @max-md/pr-list:gap-y-1",
+          metaClassName,
         )}
       >
-        {page ? (
-          <span className="flex min-w-0 flex-1 basis-40 items-center gap-1.5 overflow-hidden">
-            {meta}
-          </span>
-        ) : (
-          meta
-        )}
-        {metaStatus || updatedAt ? (
-          <span
-            className={cn(
-              "ml-auto flex shrink-0 items-center whitespace-nowrap",
-              page && "max-w-full min-w-0 gap-2",
-              // A list beside a panel always gives the status its own line, from the title's edge.
-              page &&
-                metaStatus &&
-                "@max-2xl/issue-list:basis-full @max-2xl/issue-list:justify-between @max-2xl/pr-list:basis-full @max-2xl/pr-list:justify-between",
-            )}
-          >
+        {meta}
+        {metaStatus ? (
+          <span className="ml-auto flex min-w-0 max-w-3/5 shrink-0 items-center gap-2 pl-2 @max-md/pr-list:ml-0 @max-md/pr-list:max-w-none @max-md/pr-list:basis-full @max-md/pr-list:justify-between @max-md/pr-list:pl-0">
             {metaStatus}
             {updatedAt ? (
-              <span
-                className={cn(
-                  "shrink-0 tabular-nums",
-                  // A row that needs the viewer shows its action here while hovered or focused.
-                  page &&
-                    "min-w-14 text-right group-has-[[data-pull-request-need-action]]/pr-row:group-focus-within/pr-row:invisible group-has-[[data-pull-request-need-action]]/pr-row:group-hover/pr-row:invisible",
-                )}
-              >
+              <span className="shrink-0 whitespace-nowrap tabular-nums">
                 <RelativeTime timestamp={updatedAt} />
               </span>
             ) : null}
+          </span>
+        ) : updatedAt ? (
+          <span className="ml-auto shrink-0 whitespace-nowrap tabular-nums">
+            <RelativeTime timestamp={updatedAt} />
           </span>
         ) : null}
       </span>

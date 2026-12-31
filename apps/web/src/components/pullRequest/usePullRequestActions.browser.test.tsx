@@ -1,5 +1,6 @@
 import { scopedProjectKey } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ProjectId, ThreadId, type PullRequestRef } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -9,13 +10,9 @@ import { act, render } from "../../../test/render";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
 import { ToastProvider } from "../ui/toast";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
+import { PullRequestSpeedActions, PullRequestSpeedModeProvider } from "./PullRequestSpeedActions";
 import { usePullRequestActionRunner, usePullRequestHandoffs } from "./usePullRequestActions";
-import { PullRequestListGroups } from "./PullRequestListGroups";
-import {
-  groupPullRequestsByInvolvement,
-  shapePullRequestGroups,
-  type EnvironmentPullRequestEntry,
-} from "./pullRequestList.logic";
 
 const state = vi.hoisted(() => ({
   runAction: vi.fn(),
@@ -71,6 +68,43 @@ function setup() {
   state.newThread.mockReset();
   state.prepareThread.mockReset();
 }
+
+it("blocks immediate actions when the window missed Shift being released", async () => {
+  setup();
+  const onCloseSweepStart = vi.fn();
+  await using screen = await render(
+    <SharedTooltipProvider>
+      <PullRequestSpeedModeProvider>
+        <PullRequestSpeedActions
+          entry={{
+            environmentId: EnvironmentId.make("environment"),
+            projectId: ProjectId.make("project"),
+            host: "github.com",
+            repository: "owner/repo",
+            number: 1,
+            state: "open",
+            isDraft: false,
+          }}
+          hostActions={new Set(["close", "merge"])}
+          terminology={sourceControlClients.get(undefined).changeRequest}
+          onCloseSweepStart={onCloseSweepStart}
+        />
+      </PullRequestSpeedModeProvider>
+    </SharedTooltipProvider>,
+  );
+  await act(() => {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", shiftKey: true }));
+  });
+  const close = screen.getByRole("button", { name: "Close #1" }).element();
+  const merge = screen.getByRole("button", { name: "Merge #1" }).element();
+  await act(() => {
+    merge.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+    close.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+  });
+  expect(state.runAction).not.toHaveBeenCalled();
+  expect(onCloseSweepStart).not.toHaveBeenCalled();
+  await expect.element(close).not.toBeVisible();
+});
 
 it("keeps pending merges with their pull request when navigating between threads", async () => {
   setup();
@@ -272,13 +306,21 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
   }>();
   // Like the real handler: a draft with user content is not reused, so a later call opens another.
   state.newThread.mockImplementation(
-    async (projectRef, options?: { branch?: string; worktreePath?: string }) => {
+    async (
+      projectRef,
+      options?: { branch?: string; worktreePath?: string; environmentSelection?: "manual" },
+    ) => {
       const store = useComposerDraftStore.getState();
-      const draftId = DraftId.make(options === undefined ? "draft-opened" : "draft-pointed");
+      const draftId = DraftId.make(
+        options?.branch || options?.worktreePath ? "draft-pointed" : "draft-opened",
+      );
       store.setLogicalProjectDraftThreadId(scopedProjectKey(projectRef), projectRef, draftId, {
         threadId: ThreadId.make(`thread-${draftId}`),
         branch: options?.branch ?? null,
         worktreePath: options?.worktreePath ?? null,
+        ...(options?.environmentSelection
+          ? { environmentSelection: options.environmentSelection }
+          : {}),
       });
       return { draftId, threadId: ThreadId.make(`thread-${draftId}`) };
     },
@@ -293,6 +335,10 @@ it("moves the draft the user typed into during a checkout onto the checkout", as
   await userEvent.click(screen.getByRole("button", { name: "Check out" }));
   await expect.poll(() => state.prepareThread.mock.calls.length).toBe(1);
   const opened = DraftId.make("draft-opened");
+  // Auto routing would otherwise move the draft to another machine and drop the checkout.
+  expect(useComposerDraftStore.getState().getDraftSession(opened)?.environmentSelection).toBe(
+    "manual",
+  );
   useComposerDraftStore.getState().setPrompt(opened, "Review this pull request");
   // A send from this draft waits for the checkout.
   expect(readPendingWorkspaceDefault(opened)).not.toBeNull();
@@ -332,157 +378,4 @@ it("reports a failed checkout so the prompt link can offer it again", async () =
 
   await userEvent.click(screen.getByRole("button", { name: "Check out" }));
   await expect.poll(() => onResult.mock.calls).toEqual([["failed"]]);
-});
-
-const INBOX_VIEWERS = { "github.com": "maria" } as const;
-
-function inboxEntry(
-  overrides: Partial<EnvironmentPullRequestEntry> & Pick<EnvironmentPullRequestEntry, "number">,
-): EnvironmentPullRequestEntry {
-  return {
-    environmentId: EnvironmentId.make("environment"),
-    provider: "github",
-    host: "github.com",
-    projectId: ProjectId.make("project"),
-    projectTitle: "t3code",
-    repository: "pingdotgg/t3code",
-    title: "Untitled",
-    url: `https://github.com/pingdotgg/t3code/pull/${overrides.number}`,
-    author: { login: "julius", name: null, avatarUrl: null },
-    headBranch: `t3/branch-${overrides.number}`,
-    baseBranch: "main",
-    state: "open",
-    isDraft: false,
-    mergeability: "mergeable",
-    additions: 120,
-    deletions: 14,
-    createdAt: "2026-12-01T00:00:00Z",
-    updatedAt: "2026-12-15T00:00:00Z",
-    viewerReviewRequested: false,
-    labels: [],
-    ...overrides,
-  } as EnvironmentPullRequestEntry;
-}
-
-const INBOX_ROWS = [
-  inboxEntry({
-    number: 28991,
-    title: "perf: faster, lighter desktop startup and streaming",
-    author: { login: "maria", name: null, avatarUrl: null },
-    reviewDecision: "changes-requested",
-    mergeability: "conflicting",
-    createdAt: "2026-11-02T00:00:00Z",
-    updatedAt: "2026-11-16T00:00:00Z",
-  }),
-  inboxEntry({
-    number: 52982,
-    title: "feat(provider): sign in to Pi, Muse, and fx in-app",
-    author: { login: "maria", name: null, avatarUrl: null },
-    baseBranch: "feat/managed-harnesses-autoupdate",
-    reviewDecision: "approved",
-    checksState: "passing",
-    createdAt: "2026-11-20T00:00:00Z",
-    updatedAt: "2026-12-11T00:00:00Z",
-  }),
-  inboxEntry({
-    number: 30023,
-    title: "fix(mobile): tapping the Working pill scrolls to the end",
-    author: { login: "Muzammil-Bit", name: null, avatarUrl: null },
-    viewerReviewRequested: true,
-    createdAt: "2026-12-10T00:00:00Z",
-    updatedAt: "2026-12-16T08:00:00Z",
-  }),
-  inboxEntry({
-    number: 30101,
-    title: "fix(shared): an insight inside a code block no longer turns on line breaks",
-    author: { login: "maria", name: null, avatarUrl: null },
-    checksState: "pending",
-    createdAt: "2026-12-12T00:00:00Z",
-    updatedAt: "2026-12-16T10:00:00Z",
-  }),
-  inboxEntry({
-    number: 30144,
-    title: "fix(web): collection time near one second reads 1 s, not 1000 ms",
-    createdAt: "2026-10-14T00:00:00Z",
-    updatedAt: "2026-12-15T12:00:00Z",
-  }),
-];
-
-function InboxList({ sort }: { sort: "ready" | "oldest" }) {
-  return (
-    <ToastProvider>
-      <PullRequestListGroups
-        groups={shapePullRequestGroups(groupPullRequestsByInvolvement(INBOX_ROWS, INBOX_VIEWERS), {
-          sort,
-          searchText: "",
-          involvement: "all",
-          viewers: INBOX_VIEWERS,
-        })}
-        viewers={INBOX_VIEWERS}
-        environmentLabels={null}
-        query=""
-        selected={null}
-        showProvider={false}
-        statsRef={() => {}}
-        onSelect={() => {}}
-        onIntent={() => {}}
-        hostActionsOf={() => new Set(["merge", "close"])}
-        onActed={() => {}}
-        closingKeys={new Set()}
-        sweepingKeys={new Set()}
-        onCloseSweepStart={() => {}}
-      />
-    </ToastProvider>
-  );
-}
-
-it("lists what needs you first with the reason, and the rest by role with its status", async () => {
-  setup();
-  await using screen = await render(<InboxList sort="ready" />);
-  await expect.element(screen.getByRole("heading", { name: "Needs you 3" })).toBeVisible();
-  await expect.element(screen.getByRole("heading", { name: "Authored 1" })).toBeVisible();
-  await expect.element(screen.getByRole("heading", { name: "Others 1" })).toBeVisible();
-  const rows = [...document.querySelectorAll<HTMLElement>("[data-pull-request-row]")];
-  expect(rows.map((row) => row.dataset.pullRequestRow)).toEqual([
-    "needs",
-    "needs",
-    "needs",
-    "quiet",
-    "quiet",
-  ]);
-  await expect
-    .element(screen.getByText("Changes requested, and it has conflicts with main"))
-    .toBeVisible();
-  await expect
-    .element(screen.getByText("Ready to merge into feat/managed-harnesses-autoupdate"))
-    .toBeVisible();
-  await expect.element(screen.getByText("Waiting on your review")).toBeVisible();
-  // The row's one action: merge for the approved one (asked to confirm), review for the request.
-  const merge = screen.getByRole("button", { name: "Merge #52982" });
-  await userEvent.click(merge);
-  await expect.element(screen.getByRole("button", { name: "Confirm merge #52982?" })).toBeVisible();
-  expect(state.runAction).not.toHaveBeenCalled();
-  await expect.element(screen.getByRole("button", { name: "Review #30023" })).toBeInTheDocument();
-  // Every row says who wrote it, where, and what it waits on.
-  expect(rows[4]!.textContent).toContain("julius");
-  expect(rows[4]!.textContent).toContain("pingdotgg/t3code");
-  expect(rows[3]!.textContent).toContain("Checks running");
-  expect(rows[4]!.textContent).not.toContain("Checks");
-});
-
-it("drops the groups for one flat list when another sort is chosen", async () => {
-  setup();
-  await using screen = await render(<InboxList sort="oldest" />);
-  await expect.element(screen.getByText("Waiting on your review")).toBeVisible();
-  expect(document.querySelector("[data-pull-request-group]")).toBeNull();
-  const numbers = [...document.querySelectorAll<HTMLElement>("[data-pull-request-key]")].map(
-    (row) => row.dataset.pullRequestKey?.split("#")[1],
-  );
-  expect(numbers).toEqual(["30144", "28991", "52982", "30023", "30101"]);
-  // What needs you keeps its reason and action inside the flat list.
-  expect(
-    [...document.querySelectorAll<HTMLElement>("[data-pull-request-row]")].map(
-      (row) => row.dataset.pullRequestRow,
-    ),
-  ).toEqual(["quiet", "needs", "needs", "needs", "quiet"]);
 });

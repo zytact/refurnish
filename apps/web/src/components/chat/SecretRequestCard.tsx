@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import {
   secretRequestAnswerInput,
   secretRequestDisplay,
@@ -8,7 +8,7 @@ import {
   secretRequestPrivacyNote,
   secretRequestReasonParts,
   secretRequestReference,
-  secretRequestSources,
+  configuredSecretSources,
   secretRequestValue,
   type SecretRequestInput,
   type SecretRequestItem,
@@ -19,12 +19,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-  type SecretProviderId,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
 import { hasFeatureFlag } from "@t3tools/client-runtime/state/server";
 import { T, useGT, useMessages } from "gt-react";
@@ -37,10 +36,10 @@ import {
   LockIcon,
   MinusIcon,
   ShieldCheckIcon,
-} from "~/classicIcons";
-import { useId, useRef, useState, type FormEvent } from "react";
+} from "lucide-react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { cn } from "~/lib/utils";
+import { textDirection } from "~/textDirection";
 
 import { serverEnvironment } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
@@ -74,7 +73,7 @@ export function SecretRequestCard(props: {
         wrapLabel
         label={
           <>
-            {item.label} · {display.label}
+            <bdi dir={textDirection(item.label)}>{item.label}</bdi> · {display.label}
           </>
         }
       />
@@ -83,7 +82,20 @@ export function SecretRequestCard(props: {
   return <PendingSecretRequestForm environmentId={props.environmentId} item={item} />;
 }
 
+type FillSecret = (value: string) => boolean;
+const pendingRequests = new Map<string, Set<FillSecret>>();
+
+export function fillPendingSecretRequest(
+  environmentId: EnvironmentId,
+  threadId: string,
+  value: string,
+) {
+  const requests = pendingRequests.get(`${environmentId}\u0000${threadId}`);
+  return requests ? [...requests].reverse().some((fill) => fill(value)) : false;
+}
+
 const NO_SOURCES: ReadonlyArray<SecretRequestSource> = [];
+const EMPTY_SECRET_PROVIDERS: ServerSettings["secretProviders"] = {};
 
 /** A label written as an environment variable name, the only kind worth repeating as a prefix. */
 const VARIABLE_NAME = /^[A-Z_][A-Z0-9_]{0,47}$/;
@@ -113,22 +125,29 @@ function HostLink(props: { readonly href: string; readonly host: string }) {
 }
 
 function useSecretRequestSources(environmentId: EnvironmentId) {
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const configAtom = serverEnvironment.configValueAtom(environmentId);
+  const supportsReferences = useAtomValue(
+    configAtom,
+    (config) =>
+      hasFeatureFlag(config, "secretProviders") && config?.secretRequestReferences === true,
+  );
+  const secretProviders = useAtomValue(
+    configAtom,
+    (config) => config?.settings.secretProviders ?? EMPTY_SECRET_PROVIDERS,
+  );
   const messages = useMessages();
   // The server accepts a reference answer only with this scope; without it the card is typed.
   const canUseReferences = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  return canUseReferences && hasFeatureFlag(config, "secretProviders")
-    ? secretRequestSources(config, config?.settings.secretProviders ?? {}, messages)
+  return canUseReferences && supportsReferences
+    ? configuredSecretSources(secretProviders, messages)
     : NO_SOURCES;
 }
 
-/** The pending card. `inPill` drops the card chrome: the activity pill frames it like a question. */
-export function PendingSecretRequestForm(props: {
+function PendingSecretRequestForm(props: {
   readonly environmentId: EnvironmentId;
   readonly item: SecretRequestItem;
-  readonly inPill?: boolean;
 }) {
-  const { item, inPill = false } = props;
+  const { item } = props;
   const messages = useMessages();
   const formId = useId();
   const errorId = useId();
@@ -159,6 +178,33 @@ export function PendingSecretRequestForm(props: {
       ? secretRequestAnswerInput(item, { type: "save", values }) !== null
       : reference.trim().length > 0;
 
+  const formRef = useRef<HTMLFormElement>(null);
+  const fill = useEffectEvent((value: string) => {
+    if (inFlight.current || source !== null) return false;
+    const index = inputs.findIndex(
+      (input) => input.secret && !secretRequestValue(values, input.key).trim(),
+    );
+    const input = inputs[index];
+    if (!input) return false;
+    flushSync(() => {
+      setError(null);
+      setValues((current) => ({ ...current, [input.key]: value }));
+    });
+    formRef.current?.ownerDocument.getElementById(inputId(index))?.focus();
+    return true;
+  });
+  const requestKey = `${props.environmentId}\u0000${item.threadId}`;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- register the mounted request as a paste target for this thread
+  useEffect(() => {
+    const requests = pendingRequests.get(requestKey) ?? new Set<FillSecret>();
+    const take = (value: string) => fill(value);
+    pendingRequests.set(requestKey, requests.add(take));
+    return () => {
+      requests.delete(take);
+      if (!requests.size) pendingRequests.delete(requestKey);
+    };
+  }, [requestKey]);
+
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
     if (input === null || inFlight.current) return;
@@ -179,7 +225,7 @@ export function PendingSecretRequestForm(props: {
     }
     setValues(typed);
     if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => secretRequestFailureMessage(failure, messages),
         setError,
@@ -199,24 +245,9 @@ export function PendingSecretRequestForm(props: {
   };
 
   const reason = secretRequestReasonParts(item);
-  // In the pill the title reads like a question's prompt, wrapped rather than cut.
-  const labelClass = inPill
-    ? "min-w-0 flex-1 ps-2 text-sm/5 font-medium wrap-anywhere text-foreground/95"
-    : "flex-1 truncate text-sm font-medium text-foreground";
+  const labelDirection = textDirection(item.label);
   const privacyNote = secretRequestPrivacyNote(item, messages);
   const prefix = !multiple && VARIABLE_NAME.test(item.label) ? item.label : null;
-  // The pill styles its actions like a question's, the main one last.
-  const decline = (
-    <Button
-      type="button"
-      variant="ghost-muted"
-      data-activity={inPill ? "decline" : undefined}
-      disabled={submitting}
-      onClick={() => void send({ type: "decline" })}
-    >
-      <T>Decline</T>
-    </Button>
-  );
   const field = (input: SecretRequestInput, index: number) => (
     <SecretRequestField
       key={input.key}
@@ -235,12 +266,9 @@ export function PendingSecretRequestForm(props: {
 
   return (
     <form
+      ref={formRef}
       data-v2-item-type={item.type}
-      className={
-        inPill
-          ? "flex min-w-0 flex-col px-1 pt-0.5 pb-1"
-          : "flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
-      }
+      className="flex min-w-0 flex-col rounded-xl border border-border/60 bg-card p-1"
       onSubmit={onSubmit}
       autoComplete="off"
       // On click, not pointerdown: the mousedown that follows a pointerdown
@@ -250,24 +278,24 @@ export function PendingSecretRequestForm(props: {
         if (!(event.target instanceof Element) || !event.currentTarget.contains(event.target))
           return;
         if (event.target.closest("input, button, a")) return;
-        if (window.getSelection()?.isCollapsed === false) return;
+        const ownerDocument = event.currentTarget.ownerDocument;
+        if (ownerDocument.defaultView?.getSelection()?.isCollapsed === false) return;
         const empty = inputs.findIndex((input) => !secretRequestValue(values, input.key).trim());
-        document.getElementById(inputId(Math.max(empty, 0)))?.focus();
+        ownerDocument.getElementById(inputId(Math.max(empty, 0)))?.focus();
       }}
     >
-      <div
-        className={
-          inPill
-            ? "flex min-w-0 items-start gap-2 py-1.5"
-            : "flex min-h-9 min-w-0 items-center gap-2 px-2.5 py-1.5"
-        }
-      >
-        {/* The pill's summary carries the key icon. */}
-        {inPill ? null : <KeyRoundIcon aria-hidden className="size-4 shrink-0 text-warning" />}
+      <div className="flex min-h-9 min-w-0 items-center gap-2 px-2.5 py-1.5">
+        <KeyRoundIcon aria-hidden className="size-4 shrink-0 text-warning" />
         {multiple ? (
-          <p className={labelClass}>{item.label}</p>
+          <p dir={labelDirection} className="flex-1 truncate text-sm font-medium text-foreground">
+            {item.label}
+          </p>
         ) : (
-          <label htmlFor={inputId(0)} className={labelClass}>
+          <label
+            dir={labelDirection}
+            htmlFor={inputId(0)}
+            className="flex-1 truncate text-sm font-medium text-foreground"
+          >
             {item.label}
           </label>
         )}
@@ -294,24 +322,18 @@ export function PendingSecretRequestForm(props: {
             padding="compact"
             touchBackdrop
           >
-            <p className="text-sm font-medium wrap-anywhere">{item.label}</p>
+            <p dir={labelDirection} className="text-sm font-medium wrap-anywhere">
+              {item.label}
+            </p>
             <p className="text-xs text-muted-foreground">{privacyNote}</p>
           </PopoverPopup>
         </Popover>
       </div>
-      <div
-        className={
-          inPill
-            ? "flex min-w-0 flex-col gap-2 px-1"
-            : "flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5"
-        }
-      >
+      <div className="flex min-w-0 flex-col gap-2.5 rounded-lg border border-border bg-background px-2.5 pt-2 pb-2.5">
         {reason.before !== "" || reason.link !== null ? (
           <p
-            className={cn(
-              "min-w-0 px-1 wrap-anywhere whitespace-pre-line text-muted-foreground",
-              inPill ? "text-xs" : "text-sm",
-            )}
+            dir={textDirection(item.reason)}
+            className="min-w-0 px-1 text-sm wrap-anywhere whitespace-pre-line text-muted-foreground"
           >
             {reason.before}
             {reason.link !== null ? (
@@ -364,13 +386,16 @@ export function PendingSecretRequestForm(props: {
           )}
           {/* One group, so a narrow pane wraps both buttons together. */}
           <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-            {decline}
-            <Button
-              type="submit"
-              data-activity={inPill ? "submit" : undefined}
-              disabled={submitting || !canSave}
-            >
+            <Button type="submit" disabled={submitting || !canSave}>
               <T>Save securely</T>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost-muted"
+              disabled={submitting}
+              onClick={() => void send({ type: "decline" })}
+            >
+              <T>Decline</T>
             </Button>
           </div>
         </div>
@@ -468,6 +493,7 @@ function SecretRequestField(props: {
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label
+        dir={input.labelDirection}
         htmlFor={props.id}
         className="px-1 text-xs font-medium wrap-anywhere text-muted-foreground"
       >

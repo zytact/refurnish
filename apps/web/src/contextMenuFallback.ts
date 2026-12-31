@@ -1,9 +1,10 @@
-import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts";
+import type { ContextMenuItem, ContextMenuSource } from "@t3tools/contracts/ipc";
 import { type M, mSource, msg } from "gt-react";
 
+import { watchBack } from "./components/ui/open-popups";
 import { trackSafePolygon, type SafePolygonSide } from "./lib/safePolygon";
-import { cn } from "./lib/utils";
-import { focusedThreadPopout } from "./threadPopoutStore";
+import { windowControlsOverlayHeight } from "./lib/windowControlsOverlay";
+import { lastInputThreadPopout, onInputWindowChange } from "./threadPopoutStore";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -173,16 +174,6 @@ const ICON_PATHS: Record<string, ReadonlyArray<{ tag: string; attrs: Record<stri
     { tag: "path", attrs: { d: "M3 5a2 2 0 0 0 2 2h3" } },
     { tag: "path", attrs: { d: "M3 3v13a2 2 0 0 0 2 2h3" } },
   ],
-  "square-arrow-down-left": [
-    { tag: "rect", attrs: { width: "18", height: "18", x: "3", y: "3", rx: "2" } },
-    { tag: "path", attrs: { d: "m16 8-8 8" } },
-    { tag: "path", attrs: { d: "M16 16H8V8" } },
-  ],
-  "square-arrow-out-up-right": [
-    { tag: "path", attrs: { d: "M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6" } },
-    { tag: "path", attrs: { d: "m21 3-9 9" } },
-    { tag: "path", attrs: { d: "M15 3h6v6" } },
-  ],
   "text-search": [
     { tag: "path", attrs: { d: "M21 5H3" } },
     { tag: "path", attrs: { d: "M10 12H3" } },
@@ -216,8 +207,8 @@ function createIconElement(name: string, tone: "neutral" | "destructive"): SVGSV
   svg.setAttribute(
     "class",
     tone === "destructive"
-      ? "size-4.5 shrink-0 opacity-80 sm:size-4"
-      : "size-4.5 shrink-0 text-muted-foreground opacity-80 sm:size-4",
+      ? "size-4.5 shrink-0 sm:size-4"
+      : "size-4.5 shrink-0 text-muted-foreground sm:size-4",
   );
   for (const node of paths) {
     const child = document.createElementNS(SVG_NS, node.tag);
@@ -237,7 +228,12 @@ function clampMenuPosition(
 ) {
   const rect = menu.getBoundingClientRect();
   const left = Math.min(Math.max(4, preferredLeft), Math.max(4, view.innerWidth - rect.width - 4));
-  const top = Math.min(Math.max(4, preferredTop), Math.max(4, view.innerHeight - rect.height - 4));
+  // Windows and Linux draw the window buttons over the page, whatever the menu's z-index.
+  const minTop = windowControlsOverlayHeight(view) + 4;
+  const top = Math.min(
+    Math.max(minTop, preferredTop),
+    Math.max(minTop, view.innerHeight - rect.height - 4),
+  );
   menu.style.left = `${left}px`;
   menu.style.top = `${top}px`;
 }
@@ -291,11 +287,12 @@ export function showContextMenuFallback<T extends string>(
   position?: { x: number; y: number },
   source?: ContextMenuSource,
   m: M = mSource,
+  minWidth?: number,
 ): Promise<T | null> {
   dismissContextMenu();
   return new Promise<T | null>((resolve) => {
     // A thread pop-out's chat runs in this page, so the globals name the main window.
-    const popout = focusedThreadPopout();
+    const popout = lastInputThreadPopout();
     const view = popout?.window ?? window;
     const ownerDocument = popout?.window.document ?? document;
     let focusedElement = ownerDocument.activeElement;
@@ -305,8 +302,14 @@ export function showContextMenuFallback<T extends string>(
     // Not `instanceof HTMLElement`: markup parsed in a pop-out belongs to its window.
     const previouslyFocusedElement =
       focusedElement !== null && "focus" in focusedElement ? (focusedElement as HTMLElement) : null;
+    // The button that opened this menu reports it open and names it, like the app's other menus.
+    const menuButton =
+      previouslyFocusedElement?.getAttribute("aria-haspopup") === "menu"
+        ? previouslyFocusedElement
+        : null;
     const menuStack: HTMLDivElement[] = [];
     const submenuTriggerStack: Array<HTMLButtonElement | undefined> = [];
+    const backWatchStack: Array<() => void> = [];
     const safePolygonByLevel: Array<SubmenuSafePolygon | undefined> = [];
     let isDisposed = false;
     let canDismissFromPointer = false;
@@ -328,6 +331,7 @@ export function showContextMenuFallback<T extends string>(
         return;
       }
       isDisposed = true;
+      for (const stopWatchingBack of backWatchStack) stopWatchingBack();
       stopSafePolygonFromLevel(0);
       if (activeContextMenuDismiss === dismiss) {
         activeContextMenuDismiss = null;
@@ -337,6 +341,8 @@ export function showContextMenuFallback<T extends string>(
       ownerDocument.removeEventListener("contextmenu", onContextMenu, true);
       ownerDocument.removeEventListener("focusin", onFocusIn);
       view.removeEventListener("blur", onWindowBlur);
+      stopWatchingInputWindow();
+      menuButton?.setAttribute("aria-expanded", "false");
       const shouldRestoreFocus =
         restoreFocus && isNodeWithinMenuStack(ownerDocument.activeElement, menuStack);
       for (const menu of menuStack) {
@@ -394,14 +400,9 @@ export function showContextMenuFallback<T extends string>(
         case "ArrowLeft":
           if (level === 0) return;
         // Fall through to cancel this submenu only.
-        case "Escape": {
-          const parent = submenuTriggerStack[level];
-          if (parent) {
-            parent.focus({ preventScroll: true });
-            closeMenusFromLevel(level);
-          } else cleanup(null);
+        case "Escape":
+          closeMenu(level);
           break;
-        }
         case "Tab":
           // Tab closes the menu and continues from the element that opened it.
           cleanup(null);
@@ -430,9 +431,12 @@ export function showContextMenuFallback<T extends string>(
     };
 
     const onContextMenu = (event: MouseEvent) => {
-      if (!canDismissFromPointer || isNodeWithinMenuStack(event.target, menuStack)) {
+      if (isNodeWithinMenuStack(event.target, menuStack)) {
+        // Windows sends this when the Applications key that opened the menu is released.
+        event.preventDefault();
         return;
       }
+      if (!canDismissFromPointer) return;
       event.preventDefault();
       cleanup(null);
     };
@@ -448,8 +452,17 @@ export function showContextMenuFallback<T extends string>(
       }
       while (menuStack.length > level) {
         submenuTriggerStack.pop()?.setAttribute("aria-expanded", "false");
+        backWatchStack.pop()?.();
         menuStack.pop()?.remove();
       }
+    };
+
+    const closeMenu = (level: number) => {
+      const parent = submenuTriggerStack[level];
+      if (parent) {
+        parent.focus({ preventScroll: true });
+        closeMenusFromLevel(level);
+      } else cleanup(null);
     };
 
     const openMenu = (
@@ -462,25 +475,37 @@ export function showContextMenuFallback<T extends string>(
       closeMenusFromLevel(level);
 
       const menu = document.createElement("div");
-      // The surface, row and separator classes below match MenuPopup and MenuItem in ui/menu.tsx.
       menu.className =
-        "dropdown-glass pointer-events-auto fixed z-[10000] min-w-[min(10rem,calc(100vw-2rem))] max-w-sm overflow-hidden rounded-xl text-popover-foreground shadow-float outline-none [-webkit-app-region:no-drag]";
+        "dropdown-glass fixed z-[10000] min-w-32 max-w-sm overflow-hidden rounded-lg bg-clip-padding text-popover-foreground outline-none [-webkit-app-region:no-drag]";
+      menu.style.cssText =
+        "position:fixed;z-index:10000;min-width:8rem;max-width:min(24rem, calc(100vw - 0.5rem));overflow:hidden;border-radius:var(--radius-lg);background-clip:padding-box;color:var(--contrast-popover-foreground);outline:none;pointer-events:auto;";
+      if (level === 0 && minWidth !== undefined) {
+        menu.style.minWidth = `min(${minWidth}px, calc(100vw - 0.5rem))`;
+      }
       menu.style.left = `${preferredLeft}px`;
       menu.style.top = `${preferredTop}px`;
       menu.dataset.level = String(level);
       menu.dataset.contextMenu = "true";
       menu.setAttribute("role", "menu");
-      menu.setAttribute("aria-label", parentTrigger?.textContent ?? m(msg("Context menu")));
+      menu.setAttribute(
+        "aria-label",
+        parentTrigger?.textContent ??
+          menuButton?.getAttribute("aria-label") ??
+          m(msg("Context menu")),
+      );
       menu.tabIndex = -1;
 
       const inner = document.createElement("div");
-      inner.className =
-        "max-h-[calc(100vh-0.5rem)] min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
+      inner.className = "min-w-0 max-w-sm overflow-y-auto overflow-x-hidden p-1";
+      inner.style.cssText =
+        "max-height:calc(100vh - 0.5rem - var(--native-titlebar-height, 0px));min-width:0;max-width:24rem;overflow-x:hidden;overflow-y:auto;padding:0.25rem;";
 
       for (const item of entries) {
         if (item.separatorBefore === true && inner.children.length > 0) {
           const separator = document.createElement("div");
-          separator.className = "mx-2 my-1 h-px bg-line";
+          separator.className = "mx-2 my-1 h-px bg-border";
+          separator.style.cssText =
+            "height:1px;margin:0.25rem 0.5rem;background:var(--contrast-border);";
           separator.dataset.contextMenuSeparator = "true";
           separator.setAttribute("role", "separator");
           inner.appendChild(separator);
@@ -488,7 +513,7 @@ export function showContextMenuFallback<T extends string>(
 
         if (item.header === true) {
           const header = document.createElement("div");
-          header.className = "px-2 py-1.5 font-medium text-ink-muted text-meta";
+          header.className = "px-2 py-1.5 font-medium text-muted-foreground text-xs";
           header.textContent = item.label;
           inner.appendChild(header);
           continue;
@@ -505,11 +530,23 @@ export function showContextMenuFallback<T extends string>(
         button.tabIndex = -1;
         button.setAttribute("role", "menuitem");
         button.setAttribute("aria-disabled", String(isDisabled));
-        button.className = cn(
-          "flex min-h-(--control-height) w-full cursor-pointer select-none items-center gap-2 rounded-(--control-radius) px-2 py-1 text-left text-body text-foreground outline-none aria-expanded:bg-fill-hover data-highlighted:bg-fill-hover",
-          isLeafDestructive && "text-destructive-foreground",
-          isDisabled && "pointer-events-none cursor-not-allowed opacity-64",
-        );
+        const rowBase =
+          "flex w-full cursor-default select-none items-center gap-2 rounded-sm px-2 py-1 text-left outline-none transition-colors sm:min-h-7 sm:text-sm min-h-8 text-base forced-colors:focus:outline-2 forced-colors:focus:outline-solid forced-colors:focus:-outline-offset-2";
+        button.className = isDisabled
+          ? `${rowBase} pointer-events-none cursor-not-allowed text-muted-foreground opacity-64`
+          : isLeafDestructive
+            ? `${rowBase} text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-foreground`
+            : `${rowBase} text-foreground hover:bg-accent hover:text-accent-foreground`;
+        button.style.cssText =
+          "display:flex;width:100%;min-height:1.75rem;align-items:center;gap:0.5rem;border:0;border-radius:var(--radius-sm);background:transparent;padding:0.25rem 0.5rem;color:var(--contrast-foreground);font-family:var(--font-sans,system-ui,sans-serif);font-size:0.875rem;line-height:1.25rem;text-align:left;cursor:default;";
+        if (isLeafDestructive) {
+          button.style.color = "var(--destructive-foreground)";
+        }
+        if (isDisabled) {
+          button.style.color = "var(--contrast-muted-foreground)";
+          button.style.opacity = "0.64";
+          button.style.pointerEvents = "none";
+        }
 
         if (typeof item.checked === "boolean") {
           button.setAttribute("role", "menuitemradio");
@@ -519,7 +556,8 @@ export function showContextMenuFallback<T extends string>(
             button.appendChild(check);
           } else {
             const spacer = document.createElement("span");
-            spacer.className = "inline-block size-4.5 shrink-0 sm:size-4";
+            spacer.className = "size-4.5 shrink-0 sm:size-4";
+            spacer.style.cssText = "display:inline-block;width:1rem;height:1rem;flex-shrink:0;";
             spacer.setAttribute("aria-hidden", "true");
             button.appendChild(spacer);
           }
@@ -545,7 +583,9 @@ export function showContextMenuFallback<T extends string>(
           // The comma gives screen readers a pause between label and detail.
           button.setAttribute("aria-label", `${item.label}, ${item.detail}`);
           const detail = document.createElement("span");
-          detail.className = "ms-auto shrink-0 ps-4 text-secondary-label tabular-nums";
+          detail.className = "ms-auto shrink-0 ps-4 text-muted-foreground text-xs";
+          detail.style.cssText =
+            "margin-inline-start:auto;flex-shrink:0;padding-inline-start:1rem;color:var(--contrast-muted-foreground);font-size:0.75rem;";
           detail.textContent = item.detail;
           button.appendChild(detail);
         }
@@ -569,8 +609,19 @@ export function showContextMenuFallback<T extends string>(
           let isHovered = false;
           let isFocused = false;
           const updateHighlight = () => {
-            if (isHovered || isFocused) button.dataset.highlighted = "";
-            else delete button.dataset.highlighted;
+            const isHighlighted = isHovered || isFocused;
+            button.style.background = isHighlighted
+              ? isLeafDestructive
+                ? "color-mix(in srgb, var(--destructive) 10%, transparent)"
+                : "var(--accent)"
+              : "transparent";
+            button.style.color = isHighlighted
+              ? isLeafDestructive
+                ? "var(--destructive-foreground)"
+                : "var(--contrast-accent-foreground)"
+              : isLeafDestructive
+                ? "var(--destructive-foreground)"
+                : "var(--contrast-foreground)";
           };
           const openSubmenu = (focusFirstItem = false) => {
             if (submenuTriggerStack[level + 1] !== button || !menuStack[level + 1]) {
@@ -601,7 +652,10 @@ export function showContextMenuFallback<T extends string>(
               closeMenusFromLevel(level + 1);
             }
           };
-          button.addEventListener("mouseenter", () => {
+          // Not mouseenter: Chromium also sends that when a menu opens under a still pointer, and
+          // taking focus then would let Enter run an item the user never chose.
+          button.addEventListener("mousemove", () => {
+            if (isHovered && isFocused) return;
             const guard = safePolygonByLevel[level];
             if (guard) {
               if (guard.trigger === button) {
@@ -727,6 +781,7 @@ export function showContextMenuFallback<T extends string>(
       ownerDocument.body.appendChild(menu);
       menuStack[level] = menu;
       submenuTriggerStack[level] = parentTrigger;
+      backWatchStack[level] = watchBack(() => closeMenu(level));
 
       requestAnimationFrame(() => {
         if (!parentTrigger) {
@@ -735,7 +790,6 @@ export function showContextMenuFallback<T extends string>(
         }
         // A fixed menu near the right edge shrinks to the space left; measure its real width.
         menu.style.width = "max-content";
-        menu.style.maxWidth = "min(24rem, calc(100vw - 0.5rem))";
         const { width } = menu.getBoundingClientRect();
         const roomLeft = parentTrigger.getBoundingClientRect().left - 4;
         const roomRight = view.innerWidth - preferredLeft;
@@ -744,10 +798,13 @@ export function showContextMenuFallback<T extends string>(
       });
     };
 
+    // An inactive window can hold the menu, and reports no blur when the user moves on.
+    const stopWatchingInputWindow = onInputWindowChange(onWindowBlur);
     ownerDocument.addEventListener("keydown", onKeyDown, true);
     ownerDocument.addEventListener("pointerdown", onPointerDown, true);
     ownerDocument.addEventListener("contextmenu", onContextMenu, true);
     openMenu(items, position?.x ?? 0, position?.y ?? 0, 0);
+    menuButton?.setAttribute("aria-expanded", "true");
     activeContextMenuDismiss = dismiss;
     // A keyboard-opened menu starts on its first action, a pointer-opened one on the menu itself.
     // Without a source, guess from :focus-visible, which screen reader browse mode does not set.

@@ -1,4 +1,5 @@
 import { Spinner } from "~/components/ui/spinner";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   PullRequestActor,
   PullRequestCheck,
@@ -8,8 +9,7 @@ import type {
   PullRequestMergeability,
   PullRequestReviewDecision,
   PullRequestState,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
 import {
   CircleCheckIcon,
@@ -21,7 +21,7 @@ import {
   UserCheckIcon,
   UserRoundIcon,
   UserRoundXIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { mSource, msg, T, useGT, useMessages, plural, part, type Msg } from "gt-react";
 import { Children, type CSSProperties, isValidElement, type ReactNode, useState } from "react";
 
@@ -34,7 +34,7 @@ import { Badge } from "../ui/badge";
 import { InlineButton } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { PullRequestReviewOutcome } from "./pullRequestDetail.logic";
-import { pullRequestLabelColor, type PullRequestNeed } from "./pullRequestList.logic";
+import { pullRequestLabelColor } from "./pullRequestList.logic";
 import {
   PULL_REQUEST_STATE_PRESENTATION,
   PullRequestGlyph,
@@ -64,8 +64,7 @@ export function PullRequestLabelChip({
       {...(focusable && label.description ? { tabIndex: 0 } : {})}
       {...(color ? { style: { "--label": color } as CSSProperties } : {})}
     >
-      {/* The small badge's line is as tall as its letters; the padding keeps their tails visible. */}
-      <span className="truncate py-0.5" dir={textDirection(label.name)}>
+      <span className="truncate" dir={textDirection(label.name)}>
         {label.name}
       </span>
       {label.description ? <span className="sr-only">: {label.description}</span> : null}
@@ -456,12 +455,21 @@ export function pullRequestReviewOutcomeLabel(
 
 export function PullRequestReviewOutcomeBadge({
   outcome,
+  historical,
   className,
 }: {
   outcome: PullRequestReviewOutcome;
+  historical: boolean;
   className?: string;
 }) {
   const m = useMessages();
+  if (historical) {
+    return (
+      <Badge size="sm" variant="outline" className={className}>
+        {m(msg("Previously approved"))}
+      </Badge>
+    );
+  }
   const presentation = REVIEW_OUTCOME_PRESENTATION[outcome];
   return (
     <Badge size="sm" variant={presentation.badgeVariant} className={className}>
@@ -734,72 +742,4 @@ export function summarizePullRequestChecks(
   return passed === checks.length
     ? resolve(msg("All checks passed"))
     : resolve(msg`${{ passed }} of ${{ total: checks.length }} passing`);
-}
-
-/** Why the pull request needs the viewer, in plain words. */
-export function pullRequestNeedReason(
-  need: PullRequestNeed,
-  baseBranch: string,
-  resolve: MessageResolver,
-): string {
-  if (need.kind === "review") return resolve(msg("Waiting on your review"));
-  if (need.kind === "merge") return resolve(msg`Ready to merge into ${{ baseBranch }}`);
-  const { changesRequested, conflicting, checksFailing } = need;
-  if (changesRequested && conflicting && checksFailing) {
-    return resolve(msg`Changes requested, conflicts with ${{ baseBranch }}, and failing checks`);
-  }
-  if (changesRequested && conflicting) {
-    return resolve(msg`Changes requested, and it has conflicts with ${{ baseBranch }}`);
-  }
-  if (changesRequested && checksFailing) {
-    return resolve(msg("Changes requested, and its checks are failing"));
-  }
-  if (conflicting && checksFailing) {
-    return resolve(msg`It has conflicts with ${{ baseBranch }}, and its checks are failing`);
-  }
-  if (changesRequested) return resolve(msg("Changes requested"));
-  if (conflicting) return resolve(msg`It has conflicts with ${{ baseBranch }}`);
-  return resolve(msg("Checks are failing"));
-}
-
-/**
- * Where a pull request stands, in one sentence: why it needs the reader when it does, otherwise
- * what it waits on, or how it ended.
- */
-export function pullRequestStateSentence(
-  input: {
-    readonly state: PullRequestState;
-    readonly isDraft: boolean;
-    readonly mergeability: PullRequestMergeability;
-    readonly reviewDecision?: PullRequestReviewDecision | null | undefined;
-    readonly checksState: PullRequestChecksState | null | undefined;
-    readonly baseBranch: string;
-  },
-  need: PullRequestNeed | null,
-  resolve: MessageResolver,
-): string {
-  const { baseBranch } = input;
-  if (need?.kind === "review" && input.checksState === "failing") {
-    return resolve(msg("Checks are failing. Your review is requested."));
-  }
-  if (need !== null) return pullRequestNeedReason(need, baseBranch, resolve);
-  if (input.state === "merged") return resolve(msg`Merged into ${{ baseBranch }}`);
-  if (input.state === "closed") return resolve(msg("Closed without merging"));
-  const changesRequested = input.reviewDecision === "changes-requested";
-  const conflicting = input.mergeability === "conflicting";
-  const checksFailing = input.checksState === "failing";
-  if (changesRequested || conflicting || checksFailing) {
-    return pullRequestNeedReason(
-      { kind: "fix", changesRequested, conflicting, checksFailing },
-      baseBranch,
-      resolve,
-    );
-  }
-  if (input.isDraft) return resolve(msg("A draft, not ready for review yet"));
-  if (input.checksState === "pending") return resolve(msg("Checks are running"));
-  if (input.reviewDecision === "approved") {
-    return resolve(msg`Approved, ready to merge into ${{ baseBranch }}`);
-  }
-  if (input.reviewDecision === "review-required") return resolve(msg("Waiting on a review"));
-  return resolve(msg`Open against ${{ baseBranch }}`);
 }

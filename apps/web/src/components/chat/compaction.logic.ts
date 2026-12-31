@@ -1,5 +1,5 @@
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "../../i18n/messages";
@@ -51,7 +51,6 @@ export function formatContextWindowCompactionMessage(
   return resolve(msg("Context compacts automatically when needed."));
 }
 
-/** Cached and reasoning tokens are subsets of input and output. Never count them twice. */
 export function contextWindowSegments(usage: ContextWindowSnapshot, resolve: MessageResolver) {
   const input = usage.inputTokens ?? usage.cachedInputTokens ?? 0;
   const cached = Math.min(input, usage.cachedInputTokens ?? 0);

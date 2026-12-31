@@ -3,8 +3,8 @@ import { ComposerContextLabel } from "./ComposerContextLabel";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { PlusIcon, ScaleIcon } from "~/classicIcons";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PlusIcon, ScaleIcon } from "lucide-react";
 import { Fragment, memo, useState } from "react";
 import { T, useGT } from "gt-react";
 
@@ -177,8 +177,8 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                 if (autoEnvironmentLabel) onAutoEnvironment?.();
               }}
             >
-              <span className="inline-flex items-center gap-2">
-                <ScaleIcon className="size-4" aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5">
+                <ScaleIcon className="size-3" aria-hidden="true" />
                 {autoEnvironmentLabel ?? gt`Auto balance`}
               </span>
             </SelectItem>
@@ -199,8 +199,8 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
                     onEnvironmentChange === undefined && env.environmentId !== environmentId
                   }
                 >
-                  <span className="flex w-full min-w-0 items-center gap-2">
-                    <EnvironmentMachineIcon kind={env.machine} className="size-4 shrink-0" />
+                  <span className="flex w-full min-w-0 items-center gap-1.5">
+                    <EnvironmentMachineIcon kind={env.machine} className="size-3 shrink-0" />
                     <span className="min-w-0 flex-1 truncate" dir={textDirection(env.label)}>
                       {env.label}
                     </span>
@@ -218,7 +218,7 @@ export const BranchToolbarEnvironmentSelector = memo(function BranchToolbarEnvir
           {onAddToMachine ? (
             <SelectItem value={ADD_MACHINE_VALUE}>
               <span className={ADD_TO_MACHINE_LABEL_CLASS}>
-                <PlusIcon aria-hidden="true" className="size-4" />
+                <PlusIcon aria-hidden="true" className="size-3" />
                 <T>Add to another machine</T>
               </span>
             </SelectItem>

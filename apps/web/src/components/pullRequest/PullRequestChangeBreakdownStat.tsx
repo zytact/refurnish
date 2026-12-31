@@ -1,5 +1,6 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
-import type { EnvironmentId, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { T } from "gt-react";
 import { useState } from "react";
 
@@ -91,6 +92,8 @@ export function PullRequestChangeBreakdownRows({
   );
   if (!query.data) return null;
   return (
-    <ChangeBreakdownGrid className={className} formatCount={formatCount} breakdown={query.data} />
+    <div className={className}>
+      <ChangeBreakdownGrid formatCount={formatCount} breakdown={query.data} />
+    </div>
   );
 }

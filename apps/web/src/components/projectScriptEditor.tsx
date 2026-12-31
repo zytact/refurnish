@@ -1,12 +1,8 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import {
-  AuthOrchestrationOperateScope,
-  AuthSettingsWriteScope,
-  type EnvironmentId,
-  type ProjectScript,
-  type ProjectScriptIcon,
-  type ResolvedKeybindingsConfig,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope, AuthSettingsWriteScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ProjectScript, ProjectScriptIcon } from "@t3tools/contracts/project";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -19,7 +15,7 @@ import {
   ListChecksIcon,
   PlayIcon,
   WrenchIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react";
 import React, { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
@@ -43,6 +39,7 @@ import {
 import { Button } from "./ui/button";
 import {
   Dialog,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogPanel,
@@ -267,23 +264,6 @@ export function ProjectScriptEditorDialog({
   );
 }
 
-function ScriptSwitchRow({
-  label,
-  checked,
-  onCheckedChange,
-}: {
-  label: React.ReactNode;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="flex min-h-9 cursor-pointer items-center justify-between gap-4 text-body">
-      <span>{label}</span>
-      <Switch checked={checked} onCheckedChange={onCheckedChange} />
-    </label>
-  );
-}
-
 function ProjectScriptEditorForm({
   environmentId,
   editScope,
@@ -339,7 +319,6 @@ function ProjectScriptEditorForm({
   );
 
   const isEditing = request.scriptId != null;
-  const hasPreviewUrl = previewUrl.trim().length > 0;
   // Another window can delete the action and add one with the same name, so the same id. Once
   // gone it stays gone, so Save never overwrites the replacement.
   const [removed, setRemoved] = useState(false);
@@ -476,7 +455,10 @@ function ProjectScriptEditorForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{isEditing ? <T>Edit action</T> : <T>Add action</T>}</DialogTitle>
+        <DialogTitle>{isEditing ? <T>Edit Action</T> : <T>Add Action</T>}</DialogTitle>
+        <DialogDescription>
+          <T>Actions are project-scoped commands you can run from the top bar or keybindings.</T>
+        </DialogDescription>
       </DialogHeader>
       <DialogPanel>
         <form id={formId} onSubmit={submit}>
@@ -492,12 +474,12 @@ function ProjectScriptEditorForm({
                       <Button
                         type="button"
                         variant="outline"
-                        size="icon-sm"
+                        className="size-9 shrink-0"
                         aria-label={gt`Choose icon`}
                       />
                     }
                   >
-                    <ScriptIcon icon={icon} className="size-4" />
+                    <ScriptIcon icon={icon} className="size-4.5" />
                   </PopoverTrigger>
                   <PopoverPopup align="start">
                     <div className="grid grid-cols-3 gap-2">
@@ -508,8 +490,10 @@ function ProjectScriptEditorForm({
                             key={entry.id}
                             type="button"
                             aria-pressed={isSelected}
-                            className={`relative flex flex-col items-center gap-2 rounded-md px-2 py-2 text-xs ${
-                              isSelected ? "bg-fill-active" : "hover:bg-fill-hover"
+                            className={`relative flex flex-col items-center gap-2 rounded-md border px-2 py-2 text-xs dark:border-transparent ${
+                              isSelected
+                                ? "border-primary/70 bg-primary/10 ring-inset dark:ring-1 dark:ring-primary/30"
+                                : "border-border/70 hover:bg-accent/60 dark:bg-white/[0.035]"
                             }`}
                             onClick={() => {
                               setIcon(entry.id);
@@ -526,7 +510,6 @@ function ProjectScriptEditorForm({
                 </Popover>
                 <Input
                   id="script-name"
-                  dir="auto"
                   ref={nameInputRef}
                   placeholder={gt({ context: "example action name" })`Test`}
                   value={name}
@@ -535,10 +518,31 @@ function ProjectScriptEditorForm({
               </div>
             </div>
             <div className="space-y-1.5">
+              <Label htmlFor="script-keybinding">
+                <T>Keybinding</T>
+              </Label>
+              <Input
+                data-keybinding-capture=""
+                disabled={!canWriteSettings}
+                id="script-keybinding"
+                placeholder={gt`Press shortcut`}
+                value={keybinding}
+                readOnly
+                onKeyDown={captureKeybinding}
+              />
+              <p className="text-xs text-muted-foreground">
+                <T>
+                  Press a shortcut. Use <code>Backspace</code> to clear. Shortcuts are
+                  environment-wide. Projects using the same action share its shortcut.
+                </T>
+              </p>
+            </div>
+            <div className="space-y-1.5">
               <Label htmlFor="script-command">
                 <T>Command</T>
               </Label>
               <Textarea
+                dir="ltr"
                 id="script-command"
                 data-script-command-input
                 // oxlint-disable-next-line t3code/no-untranslated-copy -- example shell command
@@ -557,53 +561,70 @@ function ProjectScriptEditorForm({
                 value={previewUrl}
                 onChange={(event) => setPreviewUrl(event.target.value)}
               />
+              <p className="text-xs text-muted-foreground">
+                <T>Open this URL in the in-app preview when this action runs.</T>
+              </p>
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="script-keybinding">
-                <T>Keybinding</T>
-              </Label>
-              <Input
-                data-keybinding-capture=""
-                disabled={!canWriteSettings}
-                id="script-keybinding"
-                placeholder={gt`Press shortcut`}
-                value={keybinding}
-                readOnly
-                onKeyDown={captureKeybinding}
-              />
-            </div>
-            <div>
-              {hasPreviewUrl ? (
-                <ScriptSwitchRow
-                  label={<T>Open preview automatically when this action runs</T>}
-                  checked={autoOpenPreview}
-                  onCheckedChange={setAutoOpenPreview}
-                />
-              ) : null}
-              <ScriptSwitchRow
-                label={<T>Run automatically on worktree creation</T>}
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+              <span>
+                <T>Run automatically on worktree creation</T>
+              </span>
+              <Switch
                 checked={runOnWorktreeCreate}
-                onCheckedChange={setRunOnWorktreeCreate}
+                onCheckedChange={(checked) => setRunOnWorktreeCreate(Boolean(checked))}
               />
-              {runOnWorktreeCreate ? (
-                <ScriptSwitchRow
-                  label={<T>Wait for it to finish before the agent starts</T>}
-                  checked={waitForSetup}
-                  onCheckedChange={setWaitForSetup}
-                />
-              ) : null}
-              <ScriptSwitchRow
-                label={<T>Run in the thread's worktree when the thread settles</T>}
+            </label>
+            <label
+              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
+                runOnWorktreeCreate ? "" : "opacity-60"
+              }`}
+            >
+              <span>
+                <T>Wait for it to finish before the agent starts</T>
+              </span>
+              <Switch
+                checked={waitForSetup}
+                disabled={!runOnWorktreeCreate}
+                onCheckedChange={(checked) => setWaitForSetup(Boolean(checked))}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+              <span>
+                <T>Run in the thread's worktree when the thread settles</T>
+              </span>
+              <Switch
                 checked={runOnSettle}
-                onCheckedChange={setRunOnSettle}
+                onCheckedChange={(checked) => setRunOnSettle(Boolean(checked))}
               />
-              <ScriptSwitchRow
-                label={<T>Stop this action when the thread settles</T>}
+            </label>
+            <label className="flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035]">
+              <span>
+                <T>Stop this action when the thread settles</T>
+              </span>
+              <Switch
                 checked={stopOnSettle}
-                onCheckedChange={setStopOnSettle}
+                onCheckedChange={(checked) => setStopOnSettle(Boolean(checked))}
               />
-            </div>
-            {validationError && <p className="text-sm text-destructive">{validationError}</p>}
+            </label>
+            <label
+              className={`flex items-center justify-between gap-3 rounded-md border border-border/70 px-3 py-2 text-sm dark:border-transparent dark:bg-white/[0.035] ${
+                previewUrl.trim().length === 0 ? "opacity-60" : ""
+              }`}
+            >
+              <span>
+                <T>Open preview automatically when this action runs</T>
+              </span>
+              <Switch
+                checked={autoOpenPreview}
+                disabled={previewUrl.trim().length === 0}
+                onCheckedChange={(checked) => setAutoOpenPreview(Boolean(checked))}
+              />
+            </label>
+            {validationError && (
+              <p role="alert" className="text-sm text-destructive">
+                {validationError}
+              </p>
+            )}
           </fieldset>
         </form>
       </DialogPanel>

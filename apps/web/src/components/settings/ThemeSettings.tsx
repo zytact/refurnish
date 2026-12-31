@@ -8,7 +8,7 @@ import {
   SunIcon,
   Trash2Icon,
   UploadIcon,
-} from "~/classicIcons";
+} from "lucide-react";
 import { useState, type ReactElement } from "react";
 import { useEnvironmentThemeDefinitions } from "../../hooks/useEnvironmentTheme";
 import { readThemeHalvesRaw } from "../../hooks/useTheme";
@@ -42,7 +42,6 @@ import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { ThemeImportDialog } from "./ThemeImportDialog";
-import { SETTINGS_SECTION_HEADING_CLASSNAME, SettingsSectionRule } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useThemeEditorStore } from "./themeEditorStore";
 import {
@@ -159,7 +158,7 @@ function ThemeLibraryCard({
       render={
         <div
           className={cn(
-            "cursor-pointer overflow-hidden rounded-xl border border-(--calm-page-line) bg-card/60 transition-colors hover:bg-accent/10",
+            "cursor-pointer overflow-hidden rounded-xl border border-border/70 bg-card/60 transition-colors hover:bg-accent/10",
             isActive && "bg-accent/30",
           )}
           data-theme-library-card={theme.id}
@@ -235,7 +234,7 @@ function ThemeLibraryCard({
                             />
                           ) : null}
                           {isActive ? (
-                            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-(--calm-page-line) bg-background text-foreground shadow-sm">
+                            <span className="pointer-events-none absolute -bottom-0.5 -right-0.5 flex size-4 items-center justify-center rounded-full border border-border/70 bg-background text-foreground shadow-sm">
                               {mode === "light" ? (
                                 <SunIcon className="size-2.5" />
                               ) : (
@@ -249,7 +248,9 @@ function ThemeLibraryCard({
                         className="pointer-events-none absolute bottom-0 left-1/2 inline-flex max-w-24 -translate-x-1/2 items-center gap-1 text-2xs font-medium text-foreground"
                         style={{ marginLeft: rootOffsetX }}
                       >
-                        <span className="truncate">{selected.option.label}</span>
+                        <span dir="auto" className="truncate">
+                          {selected.option.label}
+                        </span>
                         {options.length > 1 ? (
                           <span className="shrink-0 rounded-full bg-muted px-1 text-3xs text-muted-foreground">
                             +{options.length - 1}
@@ -735,7 +736,7 @@ export function ThemeLibrary({
               "flex cursor-pointer flex-col items-stretch gap-1.5 rounded-xl border p-2 outline-none transition-colors focus-visible:outline-2 focus-visible:outline-solid focus-visible:-outline-offset-7 focus-visible:outline-foreground/60",
               isActive
                 ? "border-transparent bg-accent/30 ring-2 ring-inset ring-ring forced-colors:bg-[Highlight]"
-                : "border-(--calm-page-line) bg-card/60 hover:bg-accent/10",
+                : "border-border/70 bg-card/60 hover:bg-accent/10",
             )}
             key={mode}
             onClick={() => setMode(mode)}
@@ -879,42 +880,35 @@ export function ThemeLibrary({
 
   return (
     <div className="space-y-3">
-      {/* Each half is its own search result, so the settings list can show one without the other. */}
-      <div id={setting("color-scheme").id} className="space-y-3">
-        <div className="flex min-h-7 items-center gap-2 px-3 sm:px-4">
-          <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{setting("color-scheme").title}</h3>
-          <SettingsSectionRule />
+      <h3 className="flex min-h-7 items-center px-3 text-base font-semibold text-foreground sm:px-4">
+        {setting("color-scheme").title}
+      </h3>
+      {renderModeTiles()}
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-3 px-3 pt-5 sm:px-4">
+        <h3 className="text-base font-semibold text-foreground">{setting("theme").title}</h3>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() =>
+              openThemeEditor({
+                editingThemeId: null,
+                seedThemeId: activeThemeForAppearance?.id ?? null,
+                seedName: null,
+                initialAppearance,
+              })
+            }
+          >
+            <PaintbrushIcon />
+            <T>Create theme</T>
+          </Button>
+          <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
+            <PlusIcon />
+            <T>Add theme</T>
+          </Button>
         </div>
-        {renderModeTiles()}
       </div>
-      <div id={setting("theme").id} className="space-y-3">
-        <div className="flex min-h-8 flex-wrap items-center gap-x-2 gap-y-2 px-3 pt-5 sm:px-4">
-          <h3 className={SETTINGS_SECTION_HEADING_CLASSNAME}>{setting("theme").title}</h3>
-          <SettingsSectionRule />
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button
-              size="xs"
-              variant="outline"
-              onClick={() =>
-                openThemeEditor({
-                  editingThemeId: null,
-                  seedThemeId: activeThemeForAppearance?.id ?? null,
-                  seedName: null,
-                  initialAppearance,
-                })
-              }
-            >
-              <PaintbrushIcon />
-              <T>Create theme</T>
-            </Button>
-            <Button size="xs" variant="outline" onClick={() => onImportOpenChange(true)}>
-              <PlusIcon />
-              <T>Add theme</T>
-            </Button>
-          </div>
-        </div>
-        {renderPairGrid()}
-      </div>
+      {renderPairGrid()}
       <ThemeImportDialog
         onImportedMany={(importedThemes, { updated }) => {
           if (updated) refreshTheme();
@@ -992,7 +986,7 @@ export function ThemeLibrary({
                 const checkboxId = `remove-theme-${customTheme.id}`;
                 return (
                   <label
-                    className="group relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-(--calm-page-line) bg-muted/25 p-3 has-checked:border-ring has-checked:bg-accent/20 hover:bg-muted/40"
+                    className="group relative flex min-h-28 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-border/70 bg-muted/25 p-3 has-checked:border-ring has-checked:bg-accent/20 hover:bg-muted/40"
                     htmlFor={checkboxId}
                     key={customTheme.id}
                   >
@@ -1026,7 +1020,10 @@ export function ThemeLibrary({
                         </span>
                       ))}
                     </span>
-                    <p className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm">
+                    <p
+                      dir="auto"
+                      className="max-w-full truncate text-center text-base font-medium text-foreground sm:text-sm"
+                    >
                       {customTheme.label}
                     </p>
                   </label>

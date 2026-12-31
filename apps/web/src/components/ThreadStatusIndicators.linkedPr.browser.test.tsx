@@ -1,20 +1,18 @@
-import { EnvironmentId, type ThreadPullRequestLink } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
 import { AppAtomRegistryProvider } from "../rpc/atomRegistry";
 import { makeThreadFixture } from "../test-fixtures";
-import { ThreadRowStatus } from "./ThreadStatusIndicators";
+import { ThreadRowLeadingStatus } from "./ThreadStatusIndicators";
 
 const environmentId = EnvironmentId.make("environment-test");
 
 vi.mock(import("../state/entities"), async (original) => ({
   ...(await original()),
   useProject: () => null,
-  useServerConfigs: (() =>
-    new Map([
-      [environmentId, { environment: { capabilities: { threadPullRequests: true } } }],
-    ])) as never,
+  useServerConfigEnvironmentIds: () => new Set([environmentId]),
 }));
 
 it("updates palette PR status from linked snapshots without a legacy link or branch PR", async () => {
@@ -38,7 +36,7 @@ it("updates palette PR status from linked snapshots without a legacy link or bra
   };
   const row = (pullRequest: ThreadPullRequestLink) => (
     <AppAtomRegistryProvider>
-      <ThreadRowStatus
+      <ThreadRowLeadingStatus
         thread={makeThreadFixture({
           environmentId,
           linkedPullRequest: null,

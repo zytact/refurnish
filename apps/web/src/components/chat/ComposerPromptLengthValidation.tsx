@@ -1,14 +1,13 @@
-import { CircleAlertIcon } from "~/classicIcons";
-
-import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-
-/** A prompt too long to send, as an error notice that takes the composer's activity pill. */
-export function promptLengthStatusItem(message: string | null): ComposerBannerStackItem | null {
+export function ComposerPromptLengthValidation({ message }: { message: string | null }) {
   if (!message) return null;
-  return {
-    id: "prompt-length",
-    variant: "error",
-    icon: <CircleAlertIcon />,
-    title: message,
-  };
+
+  return (
+    <p
+      role="alert"
+      className="px-3 pb-2 text-xs text-destructive sm:px-4"
+      data-chat-composer-validation="prompt-length"
+    >
+      {message}
+    </p>
+  );
 }

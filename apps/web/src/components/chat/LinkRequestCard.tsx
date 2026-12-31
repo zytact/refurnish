@@ -1,4 +1,4 @@
-import { pipe } from "effect/Function";
+import * as Function from "effect/Function";
 import { useAtomValue } from "@effect/atom-react";
 import {
   ANOTHER_ADDRESS,
@@ -20,16 +20,14 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthMcpClientAccess,
-  type EnvironmentId,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, type AuthMcpClientAccess } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import { textDirection } from "~/textDirection";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { CheckIcon, LinkIcon, MinusIcon, XIcon } from "~/classicIcons";
+import { CheckIcon, LinkIcon, MinusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import {
@@ -68,8 +66,6 @@ export function LinkRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LinkRequestItem;
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
-  /** Drops the card chrome: the activity pill frames it like a question. */
-  readonly inPill?: boolean;
 }) {
   const { item } = props;
   const messages = useMessages();
@@ -96,21 +92,14 @@ export function LinkRequestCard(props: {
       />
     );
   }
-  return (
-    <PendingLinkRequest
-      environmentId={props.environmentId}
-      item={item}
-      inPill={props.inPill ?? false}
-    />
-  );
+  return <PendingLinkRequest environmentId={props.environmentId} item={item} />;
 }
 
 function PendingLinkRequest(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LinkRequestItem;
-  readonly inPill: boolean;
 }) {
-  const { item, inPill } = props;
+  const { item } = props;
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
@@ -135,7 +124,7 @@ function PendingLinkRequest(props: {
       setDeclining(false),
     );
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => linkRequestFailureMessage(failure, messages),
         setError,
@@ -146,25 +135,16 @@ function PendingLinkRequest(props: {
   return (
     <div
       data-v2-item-type={item.type}
-      className={
-        inPill
-          ? "flex min-w-0 flex-col gap-2 px-3 pt-1.5 pb-1 text-xs"
-          : "flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
-      }
+      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
     >
       <div className="flex min-w-0 flex-col gap-1">
-        {/* In the pill its summary asks this, as it does an approval's title. */}
-        <p className={inPill ? "sr-only" : "text-sm font-medium text-foreground"}>
+        <p className="text-sm font-medium text-foreground">
           {item.url === undefined
             ? gt`Link a machine to this environment`
             : gt`Link ${{ target }} to this environment`}
         </p>
         {item.reason.trim() ? (
-          <p
-            className={
-              inPill ? "text-muted-foreground wrap-anywhere" : "text-sm text-muted-foreground"
-            }
-          >
+          <p dir={textDirection(item.reason)} className="text-sm text-muted-foreground">
             {item.reason}
           </p>
         ) : null}
@@ -175,30 +155,17 @@ function PendingLinkRequest(props: {
         </p>
       ) : null}
       {canAnswer ? (
-        <div
-          className={
-            inPill
-              ? "-me-1 flex min-w-0 flex-wrap items-center justify-end gap-1"
-              : "flex min-w-0 items-center justify-end gap-2"
-          }
-        >
+        <div className="flex min-w-0 items-center justify-end gap-2">
           <Button
             type="button"
             size="xs"
             variant="ghost-muted"
-            data-activity={inPill ? "decline" : undefined}
             disabled={declining}
             onClick={() => void decline()}
           >
             <T>Decline</T>
           </Button>
-          <Button
-            type="button"
-            size="xs"
-            data-activity={inPill ? "submit" : undefined}
-            disabled={declining}
-            onClick={() => setOpen(true)}
-          >
+          <Button type="button" size="xs" disabled={declining} onClick={() => setOpen(true)}>
             {picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
           </Button>
         </div>
@@ -364,7 +331,7 @@ function LinkRequestDialog(props: {
       // The card switches to its answered row once the item updates.
       close();
     } else if (!isAtomCommandInterrupted(result)) {
-      pipe(
+      Function.pipe(
         squashAtomCommandFailure(result),
         (failure) => linkRequestFailureMessage(failure, messages),
         setError,
@@ -487,6 +454,7 @@ function LinkRequestDialog(props: {
                           <T>Pairing code</T>
                         </span>
                         <Input
+                          data-broadcast-field
                           value={pairingCode}
                           onChange={(event) =>
                             setPasted({ key: targetKey, code: event.target.value })
@@ -507,13 +475,13 @@ function LinkRequestDialog(props: {
                         <span className="block text-xs text-muted-foreground">
                           {unnamed ? (
                             <T>
-                              Create a link on a machine: Settings → Sharing & access → Authorized
-                              clients → Create link, then paste its code here.
+                              Create a link on a machine: Settings → Sharing & access → Clients →
+                              Create link, then paste its code here.
                             </T>
                           ) : (
                             <T>
                               Create a link on <Var>{targetName}</Var>: Settings → Sharing & access
-                              → Authorized clients → Create link, then paste its code here.
+                              → Clients → Create link, then paste its code here.
                             </T>
                           )}
                         </span>
@@ -606,7 +574,9 @@ function MachinePicker(props: {
               kind={machine.machine}
               className="size-4 shrink-0 text-muted-foreground"
             />
-            <span className="min-w-0 flex-1 truncate font-medium">{machine.label}</span>
+            <span dir="auto" className="min-w-0 flex-1 truncate font-medium">
+              {machine.label}
+            </span>
             <LinkMachineBadge machine={machine} />
           </label>
         ))}

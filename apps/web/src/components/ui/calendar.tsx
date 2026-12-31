@@ -1,5 +1,6 @@
-import { DayPicker } from "@daypicker/react";
-import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "~/classicIcons";
+import { useGT, useLocale } from "gt-react";
+import { DayPicker, type Labels } from "@daypicker/react";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "lucide-react";
 import type * as React from "react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
@@ -7,7 +8,19 @@ import { cn } from "~/lib/utils";
 const buttonClassNames =
   "relative flex size-(--cell-size) text-base sm:text-sm items-center justify-center rounded-lg text-foreground not-in-data-selected:hover:bg-accent disabled:pointer-events-none disabled:opacity-64 [&_svg:not([class*='opacity-'])]:opacity-80 [&_svg:not([class*='size-'])]:size-4.5 sm:[&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0";
 
+function resolvedLocale(locale: string | undefined) {
+  return new Intl.DateTimeFormat(locale).resolvedOptions().locale;
+}
+
+function languageOf(locale: string) {
+  return new Intl.Locale(locale).language;
+}
+
 const defaultComponents = {
+  // The visible month follows the formatting locale, which can differ from the calendar's `lang`.
+  CaptionLabel: (props: React.ComponentProps<"span">): React.ReactElement => (
+    <span {...props} lang={resolvedLocale(useFormattingLocale())} />
+  ),
   Chevron: ({
     className,
     orientation,
@@ -72,7 +85,31 @@ export function Calendar({
   timeZone,
   ...props
 }: React.ComponentProps<typeof DayPicker>): React.ReactElement {
-  const localized = localizedFormatters(useFormattingLocale(), timeZone);
+  const gt = useGT();
+  const lang = useLocale();
+  const locale = useFormattingLocale();
+  const localized = localizedFormatters(locale, timeZone);
+  // "System" formats with the host locale, which packaged desktop pins to en-US whatever the catalog.
+  const hostLocale = resolvedLocale(locale);
+  const labelLocale = languageOf(hostLocale) === languageOf(lang) ? hostLocale : lang;
+  const weekday = new Intl.DateTimeFormat(labelLocale, { weekday: "long", timeZone });
+  const fullDate = new Intl.DateTimeFormat(labelLocale, {
+    dateStyle: "full",
+    calendar: "gregory",
+    timeZone,
+  });
+  const labels: Partial<Labels> = {
+    labelGrid: localizedFormatters(labelLocale, timeZone).formatCaption,
+    labelNav: () => gt`Calendar`,
+    labelPrevious: () => gt`Previous month`,
+    labelNext: () => gt`Next month`,
+    labelWeekday: (day) => weekday.format(day),
+    labelDayButton: (day, modifiers) =>
+      [modifiers.today && gt`Today`, fullDate.format(day), modifiers.selected && gt`Selected`]
+        .filter(Boolean)
+        .join(", "),
+    ...userLabels,
+  };
   const defaultClassNames = {
     button_next: buttonClassNames,
     button_previous: buttonClassNames,
@@ -81,7 +118,7 @@ export function Calendar({
     day_button: cn(
       "forced-colors:in-data-selected:bg-[Highlight]! forced-colors:in-data-selected:text-[HighlightText]! forced-colors:in-data-selected:forced-color-adjust-none",
       buttonClassNames,
-      "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-action in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-muted-foreground/72 in-data-outside:text-muted-foreground/72 in-data-selected:in-data-outside:text-action-foreground in-data-selected:text-action-foreground in-data-disabled:line-through outline-none in-[[data-selected]:not(.range-middle)]:transition-[border-radius,box-shadow] focus-visible:z-1 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
+      "in-data-disabled:pointer-events-none in-[.range-middle]:rounded-none in-[.range-end:not(.range-start)]:rounded-s-none in-[.range-start:not(.range-end)]:rounded-e-none in-[.range-middle]:in-data-selected:bg-accent in-data-selected:bg-primary in-[.range-middle]:in-data-selected:text-foreground in-data-disabled:text-muted-foreground/72 in-data-outside:text-muted-foreground/72 in-data-selected:in-data-outside:text-primary-foreground in-data-selected:text-primary-foreground in-data-disabled:line-through outline-none in-[[data-selected]:not(.range-middle)]:transition-[border-radius,box-shadow] focus-visible:z-1 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50",
     ),
     dropdown: "absolute bg-popover inset-0 opacity-0",
     dropdown_root:
@@ -99,7 +136,7 @@ export function Calendar({
     range_middle: "range-middle",
     range_start: "range-start",
     today: cn(
-      "*:after:pointer-events-none *:after:absolute *:after:bottom-1 *:after:start-1/2 *:after:z-1 *:after:size-[3px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-foreground [&[data-selected]:not(.range-middle)>*]:after:bg-background [&[data-disabled]>*]:after:bg-foreground/30",
+      "*:after:pointer-events-none *:after:absolute *:after:bottom-1 *:after:start-1/2 *:after:z-1 *:after:size-[3px] *:after:-translate-x-1/2 *:after:rounded-full *:after:bg-primary [&[data-selected]:not(.range-middle)>*]:after:bg-background [&[data-disabled]>*]:after:bg-foreground/30",
       "forced-colors:*:after:bg-[CanvasText]! forced-colors:[&[data-selected]>*]:after:bg-[HighlightText]!",
     ),
     week_number: "size-(--cell-size) p-0 text-xs font-medium text-muted-foreground/72",
@@ -129,7 +166,9 @@ export function Calendar({
     components: mergedComponents,
     "data-slot": "calendar",
     formatters: { ...localized, ...userFormatters },
-    labels: { labelGrid: localized.formatCaption, ...userLabels },
+    labels,
+    // DayPicker otherwise declares its own en-US, so screen readers pick an English voice.
+    lang,
     mode,
     showOutsideDays,
     timeZone,

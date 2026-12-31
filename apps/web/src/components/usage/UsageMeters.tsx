@@ -501,10 +501,10 @@ function RedeemableSegment({
         disabled={!redeem.canManageProviders}
       />
       {/* The card closed before the confirm, so progress and the outcome need a home outside it. */}
-      {redeem.busy || redeem.status ? (
+      {redeem.busyKey !== null || redeem.status ? (
         <span role="status" data-usage-meter-status="">
           {`${props.segment.tag ?? driverLabel(props.segment.account.driver)} `}
-          {redeem.busy ? gt`Using reset credit…` : redeem.status}
+          {redeem.busyKey !== null ? gt`Using reset credit…` : redeem.status}
         </span>
       ) : null}
     </>
@@ -731,10 +731,10 @@ function SegmentCard({
                 <Button
                   size="xs"
                   variant="outline"
-                  disabled={redeem.busy || !redeem.canManageProviders}
+                  disabled={redeem.busyKey !== null || !redeem.canManageProviders}
                   onClick={() => onRedeem(choice)}
                 >
-                  {redeem.busy ? gt`Using…` : choice.actionLabel}
+                  {redeem.busyKey !== null ? gt`Using…` : choice.actionLabel}
                 </Button>
               ) : null}
             </span>

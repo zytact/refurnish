@@ -1,7 +1,6 @@
 import { formatDiffCount } from "@t3tools/client-runtime/diff-count";
-import type { PullRequestChangeBreakdown } from "@t3tools/contracts";
+import type { PullRequestChangeBreakdown } from "@t3tools/contracts/pullRequest";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
-import { cn } from "~/lib/utils";
 
 const KIND_LABELS = {
   code: msg({ context: "kind of changed file" })`Code`,
@@ -17,22 +16,15 @@ export function ChangeBreakdownGrid({
   formatCount = formatDiffCount,
   breakdown,
   total,
-  className,
 }: {
   formatCount?: typeof formatDiffCount;
   breakdown: NonNullable<PullRequestChangeBreakdown>;
   total?: DiffTotals;
-  className?: string;
 }) {
   const gt = useGT();
   const m = useMessages();
   return (
-    <div
-      className={cn(
-        "grid grid-cols-[auto_auto_auto] justify-start gap-x-4 gap-y-1 py-0.5 font-mono tabular-nums",
-        className,
-      )}
-    >
+    <div className="grid grid-cols-[auto_auto_auto] justify-start gap-x-4 gap-y-1 py-0.5 font-mono tabular-nums">
       {(Object.keys(KIND_LABELS) as Array<keyof typeof KIND_LABELS>).map((kind) => {
         const { additions, deletions } = breakdown[kind];
         return additions === 0 && deletions === 0 ? null : (

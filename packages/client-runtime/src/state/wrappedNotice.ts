@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { WRAPPED_UNTIL } from "@t3tools/shared/wrappedEveryone";
 import * as Atom from "effect/reactivity/Atom";
 

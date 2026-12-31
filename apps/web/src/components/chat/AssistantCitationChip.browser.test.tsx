@@ -1,22 +1,19 @@
-import {
-  ASSISTANT_CITATION_MAX_COMMENT_LENGTH,
-  type AssistantCitation,
-  EnvironmentId,
-  MessageId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { AssistantCitation } from "@t3tools/contracts/assistantCitations";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   serializeAssistantCitation,
   withAssistantCitationComment,
 } from "@t3tools/shared/assistantCitations";
 import { createRef, useState, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 
 import type { AssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
 import "~/index.css";
-import { act, render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
+import { SharedTooltipProvider } from "../ui/shared-tooltip";
 import {
   ComposerPromptEditorTiptap,
   type ComposerPromptEditorHandle,
@@ -55,6 +52,26 @@ vi.mock(import("../../state/environments"), async (importOriginal) => ({
   useEnvironment: ((environmentId: string | null) =>
     environmentId === environment.environmentId ? environment : null) as never,
 }));
+vi.mock(import("../../state/presentation"), async (importOriginal) => {
+  const actual = await importOriginal();
+  const { Atom } = await import("effect/reactivity");
+  const envPresentation = Atom.make({
+    entry: { target: { label: environment.environmentId } },
+    connection: { phase: "connected" },
+    serverConfig: environment.serverConfig,
+  });
+  const emptyPresentation = Atom.make(null);
+  return {
+    ...actual,
+    environmentPresentations: {
+      ...actual.environmentPresentations,
+      presentationAtom: ((environmentId: string) =>
+        environmentId === environment.environmentId
+          ? envPresentation
+          : emptyPresentation) as typeof actual.environmentPresentations.presentationAtom,
+    },
+  };
+});
 vi.mock(import("../../speech/runEnvironmentSpeech"), () => ({
   runEnvironmentSpeech: Effect.runPromise as never,
 }));
@@ -107,7 +124,7 @@ vi.mock(import("@tanstack/react-router"), async (importOriginal) => ({
   Link: (({ children }: { children: ReactNode }) => <a>{children}</a>) as never,
 }));
 
-import { AssistantCitationQuote } from "./AssistantCitationChip";
+import { AssistantCitationChip } from "./AssistantCitationChip";
 
 const citation = {
   version: 1 as const,
@@ -135,47 +152,32 @@ function setup() {
   return { sourceAnchor, [Symbol.dispose]: () => source.remove() };
 }
 
-type QuoteHandlers = {
-  onSave?: (comment: string) => boolean;
-  onSubmit?: (comment: string) => void;
-  onEscape?: () => void;
-  onDiscard?: () => void;
-};
-
 function mount(
   sourceAnchor: AssistantCitationSourceAnchor | undefined,
-  handlers: QuoteHandlers,
-  quoteCitation: AssistantCitation = citation,
+  onSave: () => boolean,
+  chipCitation: AssistantCitation = citation,
+  onSaveAndSend?: () => boolean,
 ) {
   function Composer() {
-    const [current, setCurrent] = useState(quoteCitation);
-    const [active, setActive] = useState(true);
+    const [open, setOpen] = useState(true);
     return (
-      <AssistantCitationQuote
-        citation={current}
-        onRemove={() => {}}
-        comment={{
-          active,
+      <AssistantCitationChip
+        citation={chipCitation}
+        commentEditor={{
+          open,
           sourceAnchor,
-          focusRequest: 1,
-          onActiveChange: (next) => setActive(next),
-          onSave: (comment) => {
-            const saved = handlers.onSave?.(comment) ?? true;
-            if (saved) setCurrent((value) => withAssistantCitationComment(value, comment));
-            return saved;
-          },
-          onSubmit: handlers.onSubmit ?? (() => {}),
-          onEscape: handlers.onEscape ?? (() => {}),
-          onDiscard: handlers.onDiscard ?? (() => {}),
+          onOpenChange: setOpen,
+          onSave,
+          ...(onSaveAndSend ? { onSaveAndSend } : {}),
         }}
       />
     );
   }
   return render(
-    <>
+    <SharedTooltipProvider>
       <Composer />
       <button type="button">Outside</button>
-    </>,
+    </SharedTooltipProvider>,
   );
 }
 
@@ -206,71 +208,94 @@ async function clickButton(label: string) {
   await act(async () => button!.click());
 }
 
+async function pressKey(target: Element, key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+  await act(async () => {
+    target.dispatchEvent(event);
+  });
+  return event;
+}
+
+const pressEscape = (target: Element, init?: KeyboardEventInit) => pressKey(target, "Escape", init);
+
 describe("citation comment source disappearance", () => {
-  it("keeps the comment and keeps saving when the cited row unmounts mid-typing", async () => {
+  it("keeps a draft open and unsaved when the cited row unmounts mid-typing", async () => {
     using source = setup();
     const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, { onSave });
-    expect(document.activeElement).toBe(textarea());
+    await using _screen = await mount(source.sourceAnchor, onSave);
     await typeComment("if it's a good bug rep");
     await removeSource();
 
+    expect(onSave).not.toHaveBeenCalled();
     expect(textarea()?.value).toBe("if it's a good bug rep");
 
     await typeComment("if it's a good bug report");
-    expect(onSave).toHaveBeenLastCalledWith("if it's a good bug report");
+    await clickButton("Save");
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("if it's a good bug report");
   });
 });
 
 describe("citation comment Enter shortcuts", () => {
-  it("does not leave on Alt+Enter or Ctrl+Alt+Enter", async () => {
+  it("does not save on Alt+Enter, Ctrl+Alt+Enter, or a held Enter", async () => {
     using source = setup();
-    const onSubmit = vi.fn();
-    await using _screen = await mount(source.sourceAnchor, { onSubmit });
+    const onSave = vi.fn(() => false);
+    const onSaveAndSend = vi.fn(() => false);
+    await using _screen = await mount(source.sourceAnchor, onSave, citation, onSaveAndSend);
     await typeComment("draft");
 
-    const press = (init: KeyboardEventInit) =>
-      act(async () => {
-        textarea()!.dispatchEvent(
-          new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init }),
-        );
-      });
+    const press = (init: KeyboardEventInit) => pressKey(textarea()!, "Enter", init);
     await press({ altKey: true });
     await press({ altKey: true, ctrlKey: true });
-    expect(onSubmit).not.toHaveBeenCalled();
+    // Still prevented, so holding Enter does not add new lines to the comment.
+    expect((await press({ repeat: true })).defaultPrevented).toBe(true);
+    await press({ metaKey: true, repeat: true });
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onSaveAndSend).not.toHaveBeenCalled();
 
     await press({});
-    expect(onSubmit).toHaveBeenCalledExactlyOnceWith("draft");
+    expect(onSave).toHaveBeenCalledExactlyOnceWith("draft");
+
+    await press({ metaKey: true });
+    expect(onSaveAndSend).toHaveBeenCalledExactlyOnceWith("draft");
+  });
+});
+
+it("keeps the Save tooltip off the comment when the pointer it opened under moves slightly", async () => {
+  using source = setup();
+  const save = () => document.querySelector<HTMLButtonElement>("[data-citation-save]")!;
+  {
+    // Leaves the pointer where Save appears, as clicking Cite does.
+    await using _placement = await mount(source.sourceAnchor, () => true);
+    await userEvent.hover(save(), { position: { x: 20, y: 10 } });
+  }
+  await using _screen = await mount(source.sourceAnchor, () => true);
+  {
+    using _timers = fakeTimers();
+    await userEvent.hover(save(), { position: { x: 22, y: 11 } });
+    expect(save().matches(":hover")).toBe(true);
+    await act(() => vi.advanceTimersByTime(1_000));
+  }
+  await typeComment("Please double check this part");
+
+  // The popup slides into place, so its box is only right once that transition ends.
+  await vi.waitFor(() => {
+    const popup = document.querySelector('[data-slot="tooltip-popup"]');
+    expect(popup).not.toBeNull();
+    expect(popup!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      textarea()!.getBoundingClientRect().bottom,
+    );
   });
 });
 
 describe("citation comment discard confirmation", () => {
-  const pressEscape = (target: Element) =>
-    act(async () => {
-      target.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-      );
-    });
-
-  it("leaves on Escape once the comment is saved", async () => {
+  it("asks before Escape or Cancel discards a typed comment, and ignores a held or modified Escape", async () => {
     using source = setup();
-    const onEscape = vi.fn();
-    await using _screen = await mount(source.sourceAnchor, { onEscape });
-    await typeComment("Check the second source");
-    await pressEscape(textarea()!);
-    expect(onEscape).toHaveBeenCalledOnce();
-    expect(textarea()?.value).toBe("Check the second source");
-  });
+    const onSave = vi.fn(() => true);
+    await using _screen = await mount(source.sourceAnchor, onSave);
+    await pressEscape(textarea()!, { repeat: true });
+    await pressEscape(textarea()!, { shiftKey: true });
+    expect(textarea()).not.toBeNull();
 
-  it("asks before Escape drops a comment that could not be saved", async () => {
-    using source = setup();
-    const onEscape = vi.fn();
-    const onDiscard = vi.fn();
-    await using _screen = await mount(source.sourceAnchor, {
-      onSave: () => false,
-      onEscape,
-      onDiscard,
-    });
     await typeComment("Check the second source");
     textarea()!.focus();
     textarea()!.setSelectionRange(2, 8);
@@ -279,29 +304,21 @@ describe("citation comment discard confirmation", () => {
     expect(textarea()?.value).toBe("Check the second source");
     expect(document.activeElement?.textContent).toBe("Keep editing");
 
+    await pressEscape(document.activeElement!, { repeat: true });
+    expect(document.activeElement?.textContent).toBe("Keep editing");
+
     await pressEscape(document.activeElement!);
     expect(document.activeElement).toBe(textarea());
     expect([textarea()!.selectionStart, textarea()!.selectionEnd]).toEqual([2, 8]);
 
-    await pressEscape(textarea()!);
+    await clickButton("Cancel");
     await clickButton("Keep editing");
     expect(document.activeElement).toBe(textarea());
 
-    await pressEscape(textarea()!);
+    await clickButton("Cancel");
     await clickButton("Discard");
-    expect(textarea()?.value).toBe("");
-    expect(onDiscard).toHaveBeenCalledOnce();
-    expect(onEscape).not.toHaveBeenCalled();
-  });
-
-  it("does not save a comment past the length limit and says so", async () => {
-    using source = setup();
-    const onSave = vi.fn(() => true);
-    await using _screen = await mount(source.sourceAnchor, { onSave });
-    const tooLong = "x".repeat(ASSISTANT_CITATION_MAX_COMMENT_LENGTH + 1);
-    await typeComment(tooLong);
-    expect(onSave).not.toHaveBeenCalledWith(tooLong);
-    expect(document.querySelector('[role="status"]')?.textContent).toContain("characters");
+    expect(textarea()).toBeNull();
+    expect(onSave).not.toHaveBeenCalled();
   });
 });
 
@@ -454,7 +471,7 @@ describe("citation comment voice persistence across thread switches", () => {
     expect(storedPrompts["thread-b"]).toBe("Thread B draft");
   });
 
-  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Escape discards dictation", async () => {
+  it("saves typed text and keeps transcribing when a KeepAlive thread hides, while Cancel and Escape discard dictation", async () => {
     using source = setup();
     chooseAudioDestination({
       kind: "environment",
@@ -496,13 +513,11 @@ describe("citation comment voice persistence across thread switches", () => {
         editorRef={editorRef}
       />,
     );
-    // The quote and its comment stay in the hidden thread's prompt, so the transcript lands in it.
-    expect(textarea()).not.toBeNull();
+    expect(textarea()).toBeNull();
     await finishFirst("saved in background");
     await vi.waitFor(() => expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved));
-    expect(textarea()?.value).toBe("Prefix saved in background");
 
-    // Escape while transcribing cancels instead of writing the transcript.
+    // Clicking Cancel while transcribing cancels instead of committing in the background.
     const finishCancelled = deferTranscript();
     await screen.rerender(
       <CitationVoiceHarness
@@ -512,16 +527,35 @@ describe("citation comment voice persistence across thread switches", () => {
         editorRef={editorRef}
       />,
     );
-    await act(async () => textarea()!.focus());
+    const editTrigger = document.querySelector<HTMLButtonElement>(
+      'button[data-citation-comment-trigger="true"]',
+    )!;
+    await act(async () => editTrigger.click());
+    expect(textarea()?.value).toBe("Prefix saved in background");
     await startDictation();
     await stopDictation();
-    await act(async () => {
-      textarea()!.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
-      );
-    });
+    await clickButton("Cancel");
+    expect(textarea()).toBeNull();
     await finishCancelled("must not be written");
     expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved);
-    expect(textarea()?.value).toBe("Prefix saved in background");
+
+    // Pressing Escape on the popover after focus leaves the textarea also cancels dictation.
+    const finishEscaped = deferTranscript();
+    await act(async () => editTrigger.click());
+    await startDictation();
+    const outsideButton = [...document.querySelectorAll("button")].find(
+      (element) => element.textContent?.trim() === "Outside",
+    )!;
+    await act(async () => {
+      outsideButton.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+      outsideButton.focus();
+    });
+    await pressEscape(outsideButton, { repeat: true });
+    await pressEscape(outsideButton, { shiftKey: true });
+    expect(textarea()).not.toBeNull();
+    await pressEscape(outsideButton);
+    expect(textarea()).toBeNull();
+    await finishEscaped("must not be written after escape");
+    expect(storedPrompts["thread-keepalive"]).toBe(expectedSaved);
   });
 });

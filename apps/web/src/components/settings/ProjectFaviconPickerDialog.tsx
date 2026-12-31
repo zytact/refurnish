@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { isWindowsAbsolutePath } from "@t3tools/shared/path";
 import { msg, useGT, useMessages } from "gt-react";
 import { useState } from "react";
@@ -106,7 +106,9 @@ export function ProjectFaviconPickerDialog(props: {
           <CommandPaletteContent
             aria-label={gt`Choose project icon`}
             autoHighlight="always"
-            footer={
+            escapeLabel={gt`Close`}
+            footerActionLabel={gt`Select icon`}
+            footerTrailing={
               pickExternal ? (
                 <CommandFooterAction
                   disabled={isPickingExternal}
@@ -135,7 +137,7 @@ export function ProjectFaviconPickerDialog(props: {
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: gt`Search image files…` }}
+            inputProps={{ dir: "ltr", placeholder: gt`Search image files…` }}
             mode="none"
             items={items.map((item) => item.value)}
             onItemHighlighted={(value) => {

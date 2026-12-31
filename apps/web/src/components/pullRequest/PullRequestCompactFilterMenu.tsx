@@ -1,5 +1,5 @@
 import { useGT } from "gt-react";
-import { ChevronDownIcon } from "~/classicIcons";
+import { ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { cn } from "~/lib/utils";
@@ -15,7 +15,7 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label,
   triggerIcon,
   triggerLabel,
-  toolbar = false,
+  outlined = false,
   small = false,
   iconOnly = false,
   value,
@@ -26,12 +26,9 @@ export function PullRequestCompactFilterMenu<Value extends string>({
   label: string;
   triggerIcon?: ReactNode;
   triggerLabel?: string;
-  /** A borderless text button in a list page's toolbar. */
-  toolbar?: boolean;
-  /** The toolbar button at the size of a panel's footer. */
+  outlined?: boolean;
   small?: boolean;
-  /** Shows the picked option's icon alone, or the trigger's own where the options' say too little. */
-  iconOnly?: boolean | "trigger";
+  iconOnly?: boolean;
   value: Value;
   options: ReadonlyArray<PullRequestFilterOption<Value>>;
   onChange: (value: Value) => void;
@@ -48,20 +45,15 @@ export function PullRequestCompactFilterMenu<Value extends string>({
         }
         title={iconOnly ? gt`${{ label }}: ${{ value: current.label }}` : undefined}
         render={
-          toolbar ? (
-            <Button
-              variant="ghost-muted"
-              size={small ? (iconOnly ? "icon-xs" : "xs") : iconOnly ? "icon-sm" : "sm"}
-            />
+          outlined ? (
+            <Button variant="outline" size={iconOnly ? "icon" : small ? "xs" : "default"} />
           ) : (
             <Button variant="ghost-muted" size="sm" />
           )
         }
         className={cn("min-w-0", className)}
       >
-        {iconOnly === "trigger" ? (
-          triggerIcon
-        ) : iconOnly ? (
+        {iconOnly ? (
           <current.Icon aria-hidden className="size-4" />
         ) : triggerLabel ? (
           <>
