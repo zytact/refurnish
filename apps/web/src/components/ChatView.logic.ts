@@ -63,6 +63,7 @@ import type {
   ThreadRunSummary,
   ThreadStructure,
   ThreadStructureRuntime,
+  ThreadStructureVisibleTurnItem,
 } from "@t3tools/client-runtime/state/shell";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import * as DateTime from "effect/DateTime";
@@ -1397,6 +1398,26 @@ export function resolveThreadErrorBanner(input: {
       source: input.runtimeErrorSource,
     },
   };
+}
+
+/**
+ * Whether the runtime's error is already a failed row of the timeline. `source` names the item the
+ * error came from, so the same words from an earlier turn do not count.
+ */
+export function threadErrorHasTimelineRow(input: {
+  readonly error: string;
+  readonly source: string | null;
+  readonly rows: ReadonlyArray<ThreadStructureVisibleTurnItem>;
+}): boolean {
+  const { error, source } = input;
+  if (source === null) return false;
+  return input.rows.some(
+    ({ item }) =>
+      item.type === "error" &&
+      item.status === "failed" &&
+      item.failure.message === error &&
+      source.startsWith(`${item.id}@`),
+  );
 }
 
 export function releaseChatTimelineAnchor<T extends { readonly messageId: MessageId | null }>(

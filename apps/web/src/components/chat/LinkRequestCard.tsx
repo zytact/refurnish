@@ -66,6 +66,8 @@ export function LinkRequestCard(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LinkRequestItem;
   readonly visibility: OrchestrationV2ProjectedTurnItem["visibility"];
+  /** Drops the card chrome: the activity pill frames it like a question. */
+  readonly inPill?: boolean;
 }) {
   const { item } = props;
   const messages = useMessages();
@@ -92,14 +94,21 @@ export function LinkRequestCard(props: {
       />
     );
   }
-  return <PendingLinkRequest environmentId={props.environmentId} item={item} />;
+  return (
+    <PendingLinkRequest
+      environmentId={props.environmentId}
+      item={item}
+      inPill={props.inPill ?? false}
+    />
+  );
 }
 
 function PendingLinkRequest(props: {
   readonly environmentId: EnvironmentId;
   readonly item: LinkRequestItem;
+  readonly inPill: boolean;
 }) {
-  const { item } = props;
+  const { item, inPill } = props;
   const gt = useGT();
   const messages = useMessages();
   const [open, setOpen] = useState(false);
@@ -135,16 +144,26 @@ function PendingLinkRequest(props: {
   return (
     <div
       data-v2-item-type={item.type}
-      className="flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
+      className={
+        inPill
+          ? "flex min-w-0 flex-col gap-2 px-3 pt-1.5 pb-1 text-xs"
+          : "flex min-w-0 flex-col gap-3 rounded-xl border border-border/60 bg-card p-4"
+      }
     >
       <div className="flex min-w-0 flex-col gap-1">
-        <p className="text-sm font-medium text-foreground">
+        {/* In the pill its summary asks this, as it does an approval's title. */}
+        <p className={inPill ? "sr-only" : "text-sm font-medium text-foreground"}>
           {item.url === undefined
             ? gt`Link a machine to this environment`
             : gt`Link ${{ target }} to this environment`}
         </p>
         {item.reason.trim() ? (
-          <p dir={textDirection(item.reason)} className="text-sm text-muted-foreground">
+          <p
+            dir={textDirection(item.reason)}
+            className={
+              inPill ? "text-muted-foreground wrap-anywhere" : "text-sm text-muted-foreground"
+            }
+          >
             {item.reason}
           </p>
         ) : null}
@@ -155,17 +174,30 @@ function PendingLinkRequest(props: {
         </p>
       ) : null}
       {canAnswer ? (
-        <div className="flex min-w-0 items-center justify-end gap-2">
+        <div
+          className={
+            inPill
+              ? "-me-1 flex min-w-0 flex-wrap items-center justify-end gap-1"
+              : "flex min-w-0 items-center justify-end gap-2"
+          }
+        >
           <Button
             type="button"
             size="xs"
             variant="ghost-muted"
+            data-activity={inPill ? "decline" : undefined}
             disabled={declining}
             onClick={() => void decline()}
           >
             <T>Decline</T>
           </Button>
-          <Button type="button" size="xs" disabled={declining} onClick={() => setOpen(true)}>
+          <Button
+            type="button"
+            size="xs"
+            data-activity={inPill ? "submit" : undefined}
+            disabled={declining}
+            onClick={() => setOpen(true)}
+          >
             {picksMachine(item) ? gt`Choose machine…` : gt`Review link…`}
           </Button>
         </div>

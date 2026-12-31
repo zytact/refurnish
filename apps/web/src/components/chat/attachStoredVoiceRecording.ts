@@ -45,7 +45,7 @@ export function attachStoredVoiceRecording(input: {
         file,
       },
     ],
-    { addition: input.addition, appendReference: true },
+    { addition: input.addition },
   );
   if (committedIds.length === 0) return false;
   saveVoiceRecording(file);

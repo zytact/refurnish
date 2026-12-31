@@ -90,7 +90,7 @@ it.each(["resume", "draft", "question"] as const)(
         hasSendableContent: mode === "draft",
       }),
     );
-    const action = { resume: "Resume thread", draft: "Submit message", question: "Submit" }[mode];
+    const action = { resume: "Resume thread", draft: "Send message", question: "Submit" }[mode];
     expect(screen.getByRole("button", { name: "Stop generation" }).query()).toBeNull();
     expect(target()).toBe(screen.getByRole("button", { name: action, exact: true }).element());
     await act(() => {
@@ -218,7 +218,8 @@ it("swaps the collapsed composer's send button for Stop while a turn can be stop
 it("previews the action the held modifier selects after paste resets shortcut state", async () => {
   const props = setup();
   await using screen = await render(<ComposerPrimaryActions {...props} hasSendableContent />);
-  const send = () => screen.getByRole("button", { name: /(Steer|Queue) message/ }).element();
+  const send = () =>
+    screen.getByRole("button", { name: /^(Steer message|Send up next)$/ }).element();
   const modifier = navigator.platform.toLowerCase().includes("mac") ? "metaKey" : "ctrlKey";
   const key = modifier === "metaKey" ? "Meta" : "Control";
 
@@ -227,7 +228,7 @@ it("previews the action the held modifier selects after paste resets shortcut st
     window.dispatchEvent(new Event("paste"));
     send().dispatchEvent(new PointerEvent("pointermove", { bubbles: true, [modifier]: true }));
   });
-  expect(send()).toHaveAccessibleName("Queue message");
+  expect(send()).toHaveAccessibleName("Send up next");
 
   await act(() => window.dispatchEvent(new KeyboardEvent("keyup", { key })));
   expect(send()).toHaveAccessibleName("Steer message");

@@ -1,3 +1,4 @@
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { CircleAlertIcon, RefreshCwIcon } from "lucide-react";
 import {
   createContext,
@@ -43,6 +44,17 @@ export interface ThreadNowItem {
   readonly description?: ReactNode;
   readonly actions?: ReactNode;
   readonly details?: ReactNode;
+  /** The child threads this line already names, so a list beside it can leave them out. */
+  readonly childThreadIds?: ReadonlyArray<ThreadId>;
+  /** The composer separates the background process from the current turn. */
+  readonly background?: {
+    readonly summary: string;
+    readonly preview: string;
+    readonly command: boolean;
+    readonly startedAtMs: number | null;
+    readonly controls: ReactNode;
+    readonly details: ReactNode;
+  };
 }
 
 /** Matches ThreadStatusLine, so every line at the end of the timeline reads as one family. */
@@ -52,6 +64,17 @@ const lineClassName = cn(
   "pointer-coarse:[&_[data-slot=inline-button]]:relative pointer-coarse:[&_[data-slot=inline-button]]:after:absolute pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-x-1.5 pointer-coarse:[&_[data-slot=inline-button]]:after:-inset-y-3.5",
   "transition-opacity duration-150 ease-out starting:opacity-0 motion-reduce:transition-none",
 );
+
+/** Shares one open state between a line's trigger and the panel it opens. */
+export function ThreadNowDisclosure({ children }: { readonly children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  return (
+    <ThreadNowDisclosureContext value={{ open, setOpen, panelId }}>
+      {children}
+    </ThreadNowDisclosureContext>
+  );
+}
 
 /** One line of thread state at the end of the timeline: icon, title, detail, then actions. */
 function ThreadNowLine({
