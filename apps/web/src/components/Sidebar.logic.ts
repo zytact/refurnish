@@ -33,7 +33,7 @@ import { type ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { type ScopedProjectRef, type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { type ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import type { SidebarProjectSortOrder, SidebarThreadSortOrder } from "@t3tools/contracts/settings";
-import type { AsyncResult } from "effect/reactivity";
+import type * as AsyncResult from "effect/reactivity/AsyncResult";
 import { threadGroups } from "@t3tools/client-runtime/state/thread-groups";
 import {
   effectiveSnoozed,

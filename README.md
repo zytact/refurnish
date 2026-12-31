@@ -84,11 +84,11 @@ The update command above also takes `--rollback` for the previous version and `-
 
 ## Platforms
 
-| | |
-|---|---|
-| macOS | Supported |
-| Linux | Works. The installer can't read your T3 Code version, so check that you have the Nightly |
-| Windows | Untested. The installer may run in Git Bash, without the daily check |
+|         |                                                                                          |
+| ------- | ---------------------------------------------------------------------------------------- |
+| macOS   | Supported                                                                                |
+| Linux   | Works. The installer can't read your T3 Code version, so check that you have the Nightly |
+| Windows | Untested. The installer may run in Git Bash, without the daily check                     |
 
 ## Source
 

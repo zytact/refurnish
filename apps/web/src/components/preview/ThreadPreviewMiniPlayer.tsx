@@ -4,7 +4,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { previewPdfAssetUrl } from "@t3tools/shared/preview";
 import { useEnvironmentHttpBaseUrl } from "~/state/environments";
-import { PanelRightIcon, PictureInPicture2, XIcon } from "~/classicIcons";
+import { PanelRightIcon, PictureInPicture2, XIcon } from "lucide-react";
 import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
@@ -227,8 +227,6 @@ function BrowserMiniPlayer({
               visible
               followSize={false}
               controlPosition="bottom"
-              empty={snapshot.navStatus._tag === "Idle"}
-              agentOwned={snapshot.automationOwner !== undefined}
               onViewport={(viewport) =>
                 useStreamedSourceSize.setState(
                   (state) =>

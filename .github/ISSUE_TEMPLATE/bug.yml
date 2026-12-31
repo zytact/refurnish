@@ -25,7 +25,7 @@ body:
     id: frontend
     attributes:
       label: "refurnish version"
-      description: "Run `head -1 ~/.local/share/classic-frontend/README.txt` in a terminal and paste the code after \"build\"."
+      description: 'Run `head -1 ~/.local/share/classic-frontend/README.txt` in a terminal and paste the code after "build".'
       placeholder: aed47a91a13
     validations:
       required: true
