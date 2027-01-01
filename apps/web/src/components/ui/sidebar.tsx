@@ -858,7 +858,7 @@ function SidebarContent({
         <div
           className={cn(
             "flex w-full min-w-0 flex-col overflow-x-clip [overflow-anchor:none] group-data-[collapsible=icon]:overflow-hidden [&>[data-sidebar=group]+[data-sidebar=group]]:pt-0",
-            fixedHeader && "[&>[data-sidebar=group]:first-child]:pt-0",
+            fixedHeader && "[&>[data-sidebar=group]:first-child]:pt-2",
             className,
           )}
           data-sidebar="content"
